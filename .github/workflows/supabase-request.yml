@@ -1,18 +1,19 @@
-name: Supabase Request
+name: Keep Supabase Awake
 
 on:
-  workflow_dispatch:   # manual trigger
   schedule:
-    - cron: "0 3 * * *"   # runs daily at 3 AM (optional)
+    # Daily at 10:00 AM (UTC+3)
+    - cron: "0 7 * * *"
+
+  workflow_dispatch:
 
 jobs:
-  call-supabase:
+  ping:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Make request to Supabase
+      - name: Ping Supabase REST API
         run: |
-          curl -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/images" \
-          -H "apikey: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-          -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-          -H "Content-Type: application/json"
+          curl -X GET \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
