@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
@@ -42,29 +44,33 @@ class CouponPointsService {
 
   /// Get user's current points (including pending local adjustments)
   Future<int> getUserPoints(String userId, {bool includePending = true}) async {
+    int onlinePoints = 0;
     try {
-      final userDoc = await _firestore.collection('users').doc(userId).get();
-      if (!userDoc.exists) return 0;
-
-      final data = userDoc.data() as Map<String, dynamic>;
-      int onlinePoints = data['couponPoints'] as int? ?? 0;
-
-      // Add pending local adjustments if requested
-      if (includePending) {
-        final localAdjustment = _localRepo.getLocalBalanceAdjustment(userId);
-        return onlinePoints + localAdjustment;
-      }
-
-      return onlinePoints;
-    } catch (e) {
-      // If offline, try to get from cache with local adjustments
+      DocumentSnapshot<Map<String, dynamic>> userDoc;
       try {
-        final localAdjustment = _localRepo.getLocalBalanceAdjustment(userId);
-        return localAdjustment; // Best effort
-      } catch (_) {
-        throw Exception('Failed to get user points: $e');
+        // Bounded server read: if the device is "connected" but has no real
+        // internet, a plain get() can hang, so time it out and fall back to
+        // the local Firestore cache instead of blocking the UI.
+        userDoc = await _firestore
+            .collection('users')
+            .doc(userId)
+            .get()
+            .timeout(const Duration(seconds: 4));
+      } on TimeoutException {
+        userDoc = await _firestore
+            .collection('users')
+            .doc(userId)
+            .get(const GetOptions(source: Source.cache));
       }
+      if (userDoc.exists) {
+        onlinePoints = userDoc.data()?['couponPoints'] as int? ?? 0;
+      }
+    } catch (_) {
+      // Fully offline with no cached copy — fall through to local adjustment.
     }
+    final localAdjustment =
+        includePending ? _localRepo.getLocalBalanceAdjustment(userId) : 0;
+    return onlinePoints + localAdjustment;
   }
 
   /// Check if user has enough points
@@ -232,6 +238,10 @@ class CouponPointsService {
     }
 
     try {
+      // Firestore transactions require a live server round-trip (the offline
+      // cache can't serve them), so bound it with a timeout — otherwise a
+      // "connected but no internet" state hangs this call, and it runs once
+      // per child when awarding attendance points.
       await _firestore.runTransaction((transaction) async {
         final userRef = _firestore.collection('users').doc(userId);
         final userDoc = await transaction.get(userRef);
@@ -265,9 +275,13 @@ class CouponPointsService {
           'newBalance': newPoints,
           'createdAt': FieldValue.serverTimestamp(),
         });
-      });
+      }).timeout(const Duration(seconds: 8));
     } catch (e) {
-      // If online but failed, save locally
+      // Online check passed but the write failed or timed out (e.g. Wi-Fi with
+      // no real internet). Queue the change locally for later sync and do NOT
+      // rethrow — so callers awarding points to many children in a loop never
+      // freeze or break. The pending transaction is picked up by
+      // PointsSyncService when real connectivity returns.
       await _localRepo.savePendingTransaction(
         userId: userId,
         points: pointsToAdjust,
@@ -275,7 +289,6 @@ class CouponPointsService {
         reason: reason,
         adjustedBy: adjustedBy,
       );
-      throw Exception('Failed to set points online, saved locally: $e');
     }
   }
 

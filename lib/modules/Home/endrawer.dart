@@ -8,6 +8,7 @@ import 'package:church/modules/Admin/navigation_screen.dart';
 import 'package:church/modules/Auth/login/login_screen.dart';
 import 'package:church/modules/Birthdays/birthdays_screen.dart';
 import 'package:church/modules/Competitions/competitions_screen.dart';
+import 'package:church/modules/Curriculum/weekly_lessons_screen.dart';
 import 'package:church/shared/attendance_defaults_dialog.dart';
 import 'package:church/shared/widgets.dart';
 import 'package:flutter/material.dart';
@@ -80,6 +81,25 @@ Widget drawer(BuildContext context, UserModel userData) => Drawer(
                         gradient: [brown300, brown500],
                         onTap: () {
                           navigateTo(context, ManageClassesScreen());
+                        },
+                      ),
+                    ],
+
+                    if (userData.userType == UserType.priest ||
+                        userData.userType == UserType.superServant ||
+                        userData.userType == UserType.servant) ...[
+                      const SizedBox(height: 12),
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.menu_book_rounded,
+                        title: 'المنهج الأسبوعي',
+                        subtitle: 'إنشاء ومراجعة دروس المنهج',
+                        gradient: [teal400, teal700],
+                        onTap: () {
+                          navigateTo(
+                            context,
+                            WeeklyLessonsScreen(user: userData),
+                          );
                         },
                       ),
                     ],
@@ -656,7 +676,7 @@ Widget _buildFooter() {
         ),
         const SizedBox(height: 4),
         Text(
-          'الإصدار 0.1.1',
+          'الإصدار 0.2.0',
           style: TextStyle(
             fontSize: 11,
             color: Colors.white.withValues(alpha: 0.6),

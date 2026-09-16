@@ -249,9 +249,16 @@ class _CartScreenState extends State<CartScreen>
         status: OrderStatus.pending,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
         createdAt: DateTime.now(),
-        metadata: _isChild
-            ? {'paidWithPoints': true, 'pointsDeducted': total.ceil()}
-            : null,
+        metadata: {
+          // Stamp the buyer's class (and gender) onto the order so the admin
+          // orders tab can scope orders to a store admin's assigned classes
+          // (`storeAdminClasses`) without a per-order user lookup.
+          'userClass': (userData['userClass'] ?? userData['class'] ?? '')
+              .toString(),
+          'userGender': (userData['gender'] ?? '').toString(),
+          if (_isChild) 'paidWithPoints': true,
+          if (_isChild) 'pointsDeducted': total.ceil(),
+        },
       );
 
       // Save order to Firestore

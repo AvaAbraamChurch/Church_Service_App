@@ -407,6 +407,7 @@ class AdminRepository {
           'firstLogin': true,
           'isAdmin': false,
           'storeAdmin': false,
+          'storeAdminClasses': <String>[],
         },
       );
 

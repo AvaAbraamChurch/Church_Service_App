@@ -49,6 +49,14 @@ class UserModel {
   final DateTime? birthday;
   final bool isAdmin;
   final bool storeAdmin;
+  /// The classes (matching `userClass`) this store admin is allowed to
+  /// manage products for. Only meaningful when `storeAdmin` is true.
+  final List<String> storeAdminClasses;
+  /// The classes (matching `userClass`) this servant/super-servant/priest is
+  /// allowed to author weekly curriculum lessons for. Independent of
+  /// `storeAdminClasses` — a servant may manage a class's curriculum without
+  /// managing its store, or vice versa.
+  final List<String> curriculumClasses;
   final bool isActive;
 
   const UserModel({
@@ -75,6 +83,8 @@ class UserModel {
     this.birthday,
     this.isAdmin = false,
     this.storeAdmin = false,
+    this.storeAdminClasses = const [],
+    this.curriculumClasses = const [],
     this.isActive = true,
   });
 
@@ -100,6 +110,8 @@ class UserModel {
     DateTime? birthday,
     bool? isAdmin,
     bool? storeAdmin,
+    List<String>? storeAdminClasses,
+    List<String>? curriculumClasses,
     bool? isActive,
   }) {
     return UserModel(
@@ -124,6 +136,8 @@ class UserModel {
       birthday: birthday ?? this.birthday,
       isAdmin: isAdmin ?? this.isAdmin,
       storeAdmin: storeAdmin ?? this.storeAdmin,
+      storeAdminClasses: storeAdminClasses ?? this.storeAdminClasses,
+      curriculumClasses: curriculumClasses ?? this.curriculumClasses,
       isActive: isActive ?? this.isActive,
     );
   }
@@ -151,6 +165,8 @@ class UserModel {
       'firstLogin': firstLogin,
       'isAdmin': isAdmin,
       'storeAdmin': storeAdmin,
+      'storeAdminClasses': storeAdminClasses,
+      'curriculumClasses': curriculumClasses,
       'isActive': isActive,
       if (birthday != null) 'birthday': Timestamp.fromDate(birthday!),
     };
@@ -188,6 +204,16 @@ class UserModel {
       birthday: birthdayValue,
       isAdmin: (data['isAdmin'] ?? false) as bool,
       storeAdmin: (data['storeAdmin'] ?? false) as bool,
+      storeAdminClasses: (data['storeAdminClasses'] is Iterable)
+          ? List<String>.from(
+              (data['storeAdminClasses'] as Iterable).whereType<String>(),
+            )
+          : <String>[],
+      curriculumClasses: (data['curriculumClasses'] is Iterable)
+          ? List<String>.from(
+              (data['curriculumClasses'] as Iterable).whereType<String>(),
+            )
+          : <String>[],
       isActive: (data['isActive'] ?? true) as bool,
     );
   }
@@ -227,6 +253,10 @@ class UserModel {
         other.birthday == birthday &&
         other.isAdmin == isAdmin &&
         other.storeAdmin == storeAdmin &&
+        other.storeAdminClasses.length == storeAdminClasses.length &&
+        other.storeAdminClasses.toSet().containsAll(storeAdminClasses) &&
+        other.curriculumClasses.length == curriculumClasses.length &&
+        other.curriculumClasses.toSet().containsAll(curriculumClasses) &&
         other.isActive == isActive;
   }
 

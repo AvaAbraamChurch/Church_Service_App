@@ -14,6 +14,7 @@ import '../../core/models/user/user_model.dart';
 import '../../core/repositories/attendance_defaults_repository.dart';
 import '../../core/services/coupon_points_service.dart';
 import '../../shared/points_sync_widget.dart';
+import '../Store/points_history_screen.dart';
 
 class ServantView extends StatefulWidget {
   final AttendanceCubit cubit;
@@ -757,7 +758,22 @@ class _ServantViewState extends State<ServantView>
                           ),
 
                           if (_canAdjustCoupons &&
-                              user.userType.code == UserType.child.code)
+                              user.userType.code == UserType.child.code) ...[
+                            IconButton(
+                              onPressed: () => navigateTo(
+                                context,
+                                PointsHistoryScreen(
+                                  childId: user.id,
+                                  childName: user.fullName,
+                                ),
+                              ),
+                              icon: Icon(
+                                Icons.history,
+                                color: isPresent ? Colors.white : currentColor,
+                                size: 22,
+                              ),
+                              tooltip: 'سجل النقاط',
+                            ),
                             IconButton(
                               onPressed: () =>
                                   _showIndividualPointsDialog(user),
@@ -768,6 +784,7 @@ class _ServantViewState extends State<ServantView>
                               ),
                               tooltip: 'تعديل النقاط',
                             ),
+                          ],
 
                           // Check icon
                           AnimatedScale(

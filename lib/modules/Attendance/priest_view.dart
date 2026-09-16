@@ -7,8 +7,10 @@ import 'package:church/core/utils/attendance_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/shared/avatar_display_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:church/shared/widgets.dart';
 
 import '../../core/styles/themeScaffold.dart';
+import '../Store/points_history_screen.dart';
 import '../requests/requests_screen.dart';
 
 /// Priest attendance screen — 2-step internal flow:
@@ -1044,6 +1046,25 @@ class _AttendanceCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
+                // History button
+                IconButton(
+                  onPressed: () => navigateTo(
+                    context,
+                    PointsHistoryScreen(
+                      childId: user.id,
+                      childName: user.fullName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.history, size: 20),
+                  color: const Color(0xFFD97706),
+                  tooltip: 'سجل النقاط',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 // Subtract button
                 GestureDetector(
                   onTap: user.couponPoints > 0

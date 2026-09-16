@@ -39,6 +39,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
   late bool _firstLogin;
   late bool _isAdmin;
   late bool _storeAdmin;
+  late Set<String> _storeAdminClasses;
+  late Set<String> _curriculumClasses;
   Model? _selectedClass;
   DateTime? _birthday;
 
@@ -59,6 +61,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
     _firstLogin = widget.user.firstLogin;
     _isAdmin = widget.user.isAdmin;
     _storeAdmin = widget.user.storeAdmin;
+    _storeAdminClasses = widget.user.storeAdminClasses.toSet();
+    _curriculumClasses = widget.user.curriculumClasses.toSet();
     _birthday = widget.user.birthday;
     // _selectedClass will be set when classes are loaded from stream
   }
@@ -699,6 +703,148 @@ class _EditUserScreenState extends State<EditUserScreen> {
                   side: const BorderSide(color: Colors.white70),
                 ),
               ),
+              if (_storeAdmin) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white70),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'الفصول التي يديرها مسؤول المتجر',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'يمكن لمسؤول المتجر إدارة منتجات الفصول المحددة فقط',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                      StreamBuilder<List<Model>>(
+                        stream: _classesRepository.getAllClasses(),
+                        builder: (context, snapshot) {
+                          final classes = snapshot.data ?? const <Model>[];
+                          if (classes.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'لا توجد فصول بعد',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: classes.map((c) {
+                              final name = c.name ?? '';
+                              final isSelected = _storeAdminClasses.contains(
+                                name,
+                              );
+                              return CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                activeColor: teal500,
+                                checkColor: Colors.white,
+                                value: isSelected,
+                                title: Text(
+                                  name,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                onChanged: (checked) {
+                                  setState(() {
+                                    if (checked == true) {
+                                      _storeAdminClasses.add(name);
+                                    } else {
+                                      _storeAdminClasses.remove(name);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_selectedUserType.code == UserType.servant.code ||
+                  _selectedUserType.code == UserType.superServant.code ||
+                  _selectedUserType.code == UserType.priest.code) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white70),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'الفصول التي يدير منهجها الأسبوعي',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'يمكن لهذا الخادم إنشاء ومراجعة دروس المنهج الأسبوعي للفصول المحددة فقط',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                      StreamBuilder<List<Model>>(
+                        stream: _classesRepository.getAllClasses(),
+                        builder: (context, snapshot) {
+                          final classes = snapshot.data ?? const <Model>[];
+                          if (classes.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'لا توجد فصول بعد',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: classes.map((c) {
+                              final name = c.name ?? '';
+                              final isSelected = _curriculumClasses.contains(
+                                name,
+                              );
+                              return CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                activeColor: teal500,
+                                checkColor: Colors.white,
+                                value: isSelected,
+                                title: Text(
+                                  name,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                onChanged: (checked) {
+                                  setState(() {
+                                    if (checked == true) {
+                                      _curriculumClasses.add(name);
+                                    } else {
+                                      _curriculumClasses.remove(name);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               const Text(
                 'معلومات إضافية',
@@ -848,6 +994,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
         'firstLogin': _firstLogin,
         'isAdmin': _isAdmin,
         'storeAdmin': _storeAdmin,
+        'storeAdminClasses': _storeAdmin ? _storeAdminClasses.toList() : <String>[],
+        'curriculumClasses': _curriculumClasses.toList(),
         if (_birthday != null) 'birthday': _birthday,
       };
 

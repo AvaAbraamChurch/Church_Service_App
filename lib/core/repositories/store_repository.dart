@@ -171,6 +171,74 @@ class StoreRepository {
         );
   }
 
+  // ==================== CLASS-BASED QUERIES ====================
+  //
+  // Products are shown to a child only if their class (`UserModel.userClass`)
+  // is included in the product's `classIds`. This replaces the old
+  // gender-based visibility rules.
+
+  /// Stream active products visible to a single class in real-time.
+  Stream<List<ProductModel>> watchProductsByClass(String className) {
+    return _productsCollection
+        .where('isActive', isEqualTo: true)
+        .where('classIds', arrayContains: className)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) => ProductModel.fromFirestore(
+                  doc.data() as Map<String, dynamic>,
+                  doc.id,
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  /// Stream active products visible to a single class, filtered by category.
+  Stream<List<ProductModel>> watchProductsByClassAndCategory(
+    String className,
+    String category,
+  ) {
+    return _productsCollection
+        .where('isActive', isEqualTo: true)
+        .where('classIds', arrayContains: className)
+        .where('category', isEqualTo: category)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) => ProductModel.fromFirestore(
+                  doc.data() as Map<String, dynamic>,
+                  doc.id,
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  /// Stream ALL products (including inactive) that are assigned to any of
+  /// the given classes. Used by store admins who are scoped to specific
+  /// classes. Firestore's `arrayContainsAny` supports up to 30 values.
+  Stream<List<ProductModel>> watchProductsForClasses(List<String> classNames) {
+    if (classNames.isEmpty) {
+      return Stream.value(const <ProductModel>[]);
+    }
+    return _productsCollection
+        .where('classIds', arrayContainsAny: classNames.take(30).toList())
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) => ProductModel.fromFirestore(
+                  doc.data() as Map<String, dynamic>,
+                  doc.id,
+                ),
+              )
+              .toList(),
+        );
+  }
+
   /// Stream current store availability (defaults to open if settings are missing).
   Stream<bool> watchStoreAvailability() {
     return _storeSettingsDoc.snapshots().map((doc) {
@@ -356,15 +424,11 @@ class StoreRepository {
 
   // ==================== CREATE / UPDATE / DELETE ====================
 
-  /// Create a new product
-  /// If userGender is provided, it will override the product's userGender
-  /// If userGender is not provided and product has no userGender
-  Future<String> createProduct(ProductModel product, String userGender) async {
+  /// Create a new product. `product.classIds` determines which classes can
+  /// see it in the store.
+  Future<String> createProduct(ProductModel product) async {
     try {
       final productData = product.toFirestore(includeId: false);
-
-      // Set userGender: use provided parameter, or product's userGender, or default to 'ALL'
-      productData['userGender'] = userGender;
 
       productData['createdAt'] = FieldValue.serverTimestamp();
       productData['updatedAt'] = FieldValue.serverTimestamp();

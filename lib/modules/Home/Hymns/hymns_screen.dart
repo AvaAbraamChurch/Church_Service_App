@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart' as youtube;
 
 import '../../../core/services/audio_player_service.dart';
+import '../../../core/services/hymn_download_service.dart';
 import '../../../core/services/hymns_service.dart';
 import '../../../core/services/video_player_service.dart';
 import '../../../core/styles/colors.dart';
@@ -26,6 +27,10 @@ class HymnsScreen extends StatefulWidget {
 class _HymnsScreenState extends State<HymnsScreen> {
   final HymnsService _hymnsService = HymnsService();
   final AudioPlayerService _audioPlayerService = AudioPlayerService();
+  final HymnDownloadService _downloadService = HymnDownloadService();
+  bool _isDownloaded = false;
+  bool _isDownloading = false;
+  double _downloadProgress = 0;
   final UsersRepository _usersRepository = UsersRepository();
   final ScrollController _scrollController = ScrollController();
   static const String _copticFontFamily = 'Athanasius';
@@ -294,8 +299,12 @@ class _HymnsScreenState extends State<HymnsScreen> {
                                 if (selected == null) return;
                                 setState(() {
                                   _selectedHymn = selected;
+                                  _isDownloaded = false;
+                                  _isDownloading = false;
+                                  _downloadProgress = 0;
                                   _initializeVideoPlayer(selected);
                                 });
+                                _refreshDownloadStatus();
                               },
                             ),
                           ],
@@ -923,6 +932,109 @@ class _HymnsScreenState extends State<HymnsScreen> {
     );
   }
 
+  // ── Offline download helpers ────────────────────────────────────────────
+  Future<void> _refreshDownloadStatus() async {
+    final hymn = _selectedHymn;
+    if (hymn == null || hymn.audioUrl == null || hymn.audioUrl!.isEmpty) return;
+    final downloaded =
+        await _downloadService.isDownloaded(hymn.id, hymn.audioUrl!);
+    if (mounted && identical(_selectedHymn, hymn)) {
+      setState(() => _isDownloaded = downloaded);
+    }
+  }
+
+  Future<void> _downloadSelectedHymn() async {
+    final hymn = _selectedHymn;
+    if (hymn == null || hymn.audioUrl == null || hymn.audioUrl!.isEmpty) return;
+    if (_isDownloading) return;
+    setState(() {
+      _isDownloading = true;
+      _downloadProgress = 0;
+    });
+    try {
+      await _downloadService.download(
+        hymn.id,
+        hymn.audioUrl!,
+        onProgress: (p) {
+          if (mounted && identical(_selectedHymn, hymn)) {
+            setState(() => _downloadProgress = p);
+          }
+        },
+      );
+      if (mounted && identical(_selectedHymn, hymn)) {
+        setState(() {
+          _isDownloaded = true;
+          _isDownloading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم تحميل اللحن للاستماع بدون إنترنت'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isDownloading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل تحميل اللحن: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteSelectedDownload() async {
+    final hymn = _selectedHymn;
+    if (hymn == null || hymn.audioUrl == null || hymn.audioUrl!.isEmpty) return;
+    await _downloadService.delete(hymn.id, hymn.audioUrl!);
+    if (mounted && identical(_selectedHymn, hymn)) {
+      setState(() => _isDownloaded = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف اللحن المحمّل')),
+      );
+    }
+  }
+
+  Widget _buildDownloadButton() {
+    if (_isDownloading) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10.0),
+        child: SizedBox(
+          width: 26,
+          height: 26,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(
+                strokeWidth: 2,
+                value: _downloadProgress > 0 ? _downloadProgress : null,
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+              if (_downloadProgress > 0)
+                Text(
+                  '${(_downloadProgress * 100).round()}',
+                  style: const TextStyle(color: Colors.white, fontSize: 9),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return IconButton(
+      onPressed: _isDownloaded ? _deleteSelectedDownload : _downloadSelectedHymn,
+      icon: Icon(
+        _isDownloaded ? Icons.download_done : Icons.download_outlined,
+      ),
+      color: _isDownloaded ? Colors.greenAccent : Colors.white,
+      iconSize: 26,
+      tooltip: _isDownloaded
+          ? 'حذف التحميل'
+          : 'تحميل للاستماع بدون إنترنت',
+    );
+  }
+
   // Build floating audio player bar at the bottom
   Widget _buildFloatingAudioPlayer() {
     if (_selectedHymn == null || _selectedHymn!.audioUrl == null) {
@@ -1060,6 +1172,8 @@ class _HymnsScreenState extends State<HymnsScreen> {
                           return Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              // Download-for-offline button
+                              _buildDownloadButton(),
                               // Stop button - only show when audio is loaded
                               if (isCurrentAudio &&
                                   !_audioPlayerService.isStopped)
@@ -1100,8 +1214,15 @@ class _HymnsScreenState extends State<HymnsScreen> {
                                       } else if (isPaused) {
                                         await _audioPlayerService.resume();
                                       } else {
+                                        final localPath =
+                                            await _downloadService
+                                                .localPathIfDownloaded(
+                                          _selectedHymn!.id,
+                                          _selectedHymn!.audioUrl!,
+                                        );
                                         await _audioPlayerService.play(
                                           _selectedHymn!.audioUrl!,
+                                          filePath: localPath,
                                         );
                                       }
                                     } catch (e) {

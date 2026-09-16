@@ -3,6 +3,8 @@ import 'package:church/core/blocs/home/home_states.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/utils/service_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
+import 'package:church/modules/Curriculum/child_lessons_screen.dart';
+import 'package:church/modules/Curriculum/weekly_lessons_screen.dart';
 import 'package:church/modules/Home/Hymns/hymns_screen.dart';
 import 'package:church/shared/widgets.dart';
 import 'package:conditional_builder_null_safety/conditional_builder_null_safety.dart';
@@ -295,11 +297,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                             'assets/svg/sunday school.svg',
                                         color: sage900,
                                         onTap: () {
-                                          showComingSoonPopup(
-                                            context,
-                                            title: 'مدارس الأحد',
-                                            icon: Icons.school_rounded,
-                                          );
+                                          final u = cubit.currentUser;
+                                          if (u == null) return;
+                                          final code = u.userType.code;
+                                          final isStaff =
+                                              code == UserType.priest.code ||
+                                              code ==
+                                                  UserType.superServant.code ||
+                                              code == UserType.servant.code;
+                                          if (isStaff) {
+                                            navigateTo(
+                                              context,
+                                              WeeklyLessonsScreen(user: u),
+                                            );
+                                          } else {
+                                            navigateTo(
+                                              context,
+                                              ChildLessonsScreen(user: u),
+                                            );
+                                          }
                                         },
                                       ),
                                       _buildActivityButton(

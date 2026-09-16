@@ -6,8 +6,10 @@ import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/order_repository.dart';
 import 'package:church/core/repositories/store_repository.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
+import 'package:church/core/services/store_access_service.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
+import 'package:church/shared/store_update_required_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/styles/colors.dart';
@@ -26,11 +28,27 @@ class _AdminDashboardState extends State<AdminDashboard>
   late TabController _tabController;
   final StoreRepository _storeRepo = StoreRepository();
   final OrderRepository _orderRepo = OrderRepository();
+  bool _isCheckingAccess = true;
+  bool _accessAllowed = true;
+
+  /// The classes this store admin is scoped to manage. Product visibility
+  /// and product management are both restricted to these classes.
+  List<String> get _allowedClasses => widget.currentUser.storeAdminClasses;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _checkStoreAccess();
+  }
+
+  Future<void> _checkStoreAccess() async {
+    final allowed = await StoreAccessService.isStoreAccessAllowed();
+    if (!mounted) return;
+    setState(() {
+      _accessAllowed = allowed;
+      _isCheckingAccess = false;
+    });
   }
 
   @override
@@ -41,6 +59,14 @@ class _AdminDashboardState extends State<AdminDashboard>
 
   @override
   Widget build(BuildContext context) {
+    if (_isCheckingAccess) {
+      return ThemedScaffold(
+        body: Center(child: CircularProgressIndicator(color: teal100)),
+      );
+    }
+    if (!_accessAllowed) {
+      return const StoreUpdateRequiredScreen();
+    }
     return ThemedScaffold(
       appBar: AppBar(
         backgroundColor: teal700,
@@ -190,7 +216,7 @@ class _AdminDashboardState extends State<AdminDashboard>
       stream: _orderRepo.watchAllOrders(),
       builder: (context, ordersSnapshot) {
         return StreamBuilder<List<ProductModel>>(
-          stream: _storeRepo.watchAllProductsIncludingInactive(),
+          stream: _storeRepo.watchProductsForClasses(_allowedClasses),
           builder: (context, productsSnapshot) {
             final orders = ordersSnapshot.data ?? [];
             final products = productsSnapshot.data ?? [];
@@ -377,7 +403,10 @@ class _AdminDashboardState extends State<AdminDashboard>
 
   // ==================== PRODUCTS TAB ====================
   Widget _buildProductsTab() {
-    return _AdminProductsTab(storeRepo: _storeRepo);
+    return _AdminProductsTab(
+      storeRepo: _storeRepo,
+      allowedClasses: _allowedClasses,
+    );
   }
 
   // ==================== ORDERS TAB ====================
@@ -385,6 +414,7 @@ class _AdminDashboardState extends State<AdminDashboard>
     return _AdminOrdersTab(
       orderRepo: _orderRepo,
       buildOrderCard: _buildOrderCard,
+      allowedClasses: _allowedClasses,
     );
   }
 
@@ -917,8 +947,12 @@ class _AdminDashboardState extends State<AdminDashboard>
 // =====================================================================
 class _AdminProductsTab extends StatefulWidget {
   final StoreRepository storeRepo;
+  final List<String> allowedClasses;
 
-  const _AdminProductsTab({required this.storeRepo});
+  const _AdminProductsTab({
+    required this.storeRepo,
+    required this.allowedClasses,
+  });
 
   @override
   State<_AdminProductsTab> createState() => _AdminProductsTabState();
@@ -930,8 +964,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
       CloudinaryUploadService();
   String _searchQuery = '';
   String? _selectedCategory;
-  // null = all, 'M' = male, 'F' = female
-  String? _selectedGender;
+  // null = all classes, otherwise a class name from widget.allowedClasses
+  String? _selectedClassFilter;
 
   // Cached full list so filtering never triggers a new Firestore read.
   List<ProductModel> _allProducts = [];
@@ -951,12 +985,10 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
         (p.category?.toLowerCase().contains(q) ?? false);
     final matchesCategory =
         _selectedCategory == null || p.category == _selectedCategory;
-    final matchesGender =
-        _selectedGender == null ||
-        p.userGender == null ||
-        p.userGender == 'ALL' ||
-        p.userGender == _selectedGender;
-    return matchesSearch && matchesCategory && matchesGender;
+    final matchesClass =
+        _selectedClassFilter == null ||
+        p.classIds.contains(_selectedClassFilter);
+    return matchesSearch && matchesCategory && matchesClass;
   }).toList();
 
   List<String> get _categories =>
@@ -970,8 +1002,34 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.allowedClasses.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.class_outlined, size: 64, color: teal300),
+              const SizedBox(height: 16),
+              Text(
+                'لم يتم تعيين أي فصل لك بعد',
+                style: TextStyle(color: teal100, fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'يرجى التواصل مع المسؤول لتعيين الفصول التي يمكنك إدارة منتجاتها.',
+                style: TextStyle(color: teal300, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return StreamBuilder<List<ProductModel>>(
-      stream: widget.storeRepo.watchAllProductsIncludingInactive(),
+      stream: widget.storeRepo.watchProductsForClasses(widget.allowedClasses),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             _allProducts.isEmpty) {
@@ -1128,13 +1186,22 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
-                  // Gender filter chips
-                  _genderChip(null, 'الكل', Icons.people_alt_outlined, teal500),
+                  // Class filter chips (scoped to this admin's assigned classes)
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _classChip(null, 'الكل'),
+                          for (final className in widget.allowedClasses) ...[
+                            const SizedBox(width: 8),
+                            _classChip(className, className),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  _genderChip('M', 'ذكر', Icons.male, Colors.blue),
-                  const SizedBox(width: 8),
-                  _genderChip('F', 'أنثى', Icons.female, Colors.pink),
-                  const Spacer(),
                   Text(
                     '${filtered.length} منتج',
                     style: TextStyle(color: teal300, fontSize: 13),
@@ -1172,32 +1239,36 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     );
   }
 
-  Widget _genderChip(String? code, String label, IconData icon, Color color) {
-    final isSelected = _selectedGender == code;
+  Widget _classChip(String? className, String label) {
+    final isSelected = _selectedClassFilter == className;
     return GestureDetector(
-      onTap: () => setState(() => _selectedGender = code),
+      onTap: () => setState(() => _selectedClassFilter = className),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? color.withValues(alpha: 0.25)
+              ? teal500.withValues(alpha: 0.25)
               : teal700.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? color : teal300.withValues(alpha: 0.3),
+            color: isSelected ? teal500 : teal300.withValues(alpha: 0.3),
             width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: isSelected ? color : teal300),
+            Icon(
+              Icons.class_outlined,
+              size: 13,
+              color: isSelected ? teal500 : teal300,
+            ),
             const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? color : teal300,
+                color: isSelected ? teal500 : teal300,
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
@@ -1208,49 +1279,75 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     );
   }
 
-  Widget _productGenderBadge(String? genderCode) {
-    if (genderCode == null || genderCode == 'ALL' || genderCode.isEmpty) {
+  Widget _productClassesBadge(List<String> classIds) {
+    if (classIds.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: teal500.withValues(alpha: 0.15),
+          color: red500.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: teal500.withValues(alpha: 0.3)),
+          border: Border.all(color: red500.withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.people_alt_outlined, size: 11, color: teal300),
+            Icon(Icons.warning_amber_rounded, size: 11, color: red300),
             const SizedBox(width: 3),
-            Text('للجميع', style: TextStyle(color: teal300, fontSize: 10)),
+            Text('بدون فصل', style: TextStyle(color: red300, fontSize: 10)),
           ],
         ),
       );
     }
-    final isMale = genderCode == 'M';
-    final color = isMale ? Colors.blue : Colors.pink;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(isMale ? Icons.male : Icons.female, size: 11, color: color),
-          const SizedBox(width: 3),
-          Text(
-            isMale ? 'ذكر' : 'أنثى',
-            style: TextStyle(
-              color: color,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
+    const maxShown = 3;
+    final shown = classIds.take(maxShown).toList();
+    final remaining = classIds.length - shown.length;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        ...shown.map(
+          (className) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: teal500.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: teal500.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.class_outlined, size: 11, color: teal300),
+                const SizedBox(width: 3),
+                Text(
+                  className,
+                  style: TextStyle(
+                    color: teal300,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        if (remaining > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: teal500.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: teal500.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              '+$remaining',
+              style: TextStyle(
+                color: teal300,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1322,7 +1419,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             const SizedBox(height: 4),
             Row(
               children: [
-                _productGenderBadge(product.userGender),
+                Expanded(child: _productClassesBadge(product.classIds)),
                 if (product.category != null) ...[
                   const SizedBox(width: 6),
                   Container(
@@ -1448,6 +1545,49 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
   // ── CRUD helpers ──
 
+  /// Checkbox list letting the admin pick which of their assigned classes a
+  /// product should be visible to. A store admin can only ever choose from
+  /// `widget.allowedClasses` — the classes they've been scoped to manage.
+  Widget _classSelector({
+    required Set<String> selectedClasses,
+    required void Function(Set<String> updated) onChanged,
+  }) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'الفصول التي يظهر بها المنتج',
+            style: TextStyle(color: teal300, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          ...widget.allowedClasses.map((className) {
+            final isSelected = selectedClasses.contains(className);
+            return CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: teal500,
+              checkColor: Colors.white,
+              value: isSelected,
+              title: Text(className, style: TextStyle(color: teal100)),
+              onChanged: (checked) {
+                final updated = Set<String>.from(selectedClasses);
+                if (checked == true) {
+                  updated.add(className);
+                } else {
+                  updated.remove(className);
+                }
+                onChanged(updated);
+              },
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   InputDecoration _fieldDecoration(String label) => InputDecoration(
     labelText: label,
     labelStyle: TextStyle(color: teal300),
@@ -1472,6 +1612,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     final discountCtrl = TextEditingController();
     final categoryCtrl = TextEditingController();
     final imageCtrl = TextEditingController();
+    // A store admin can only assign products to classes they're scoped to.
+    final Set<String> selectedClasses = {};
 
     showDialog(
       context: context,
@@ -1491,6 +1633,15 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                     controller: titleCtrl,
                     style: TextStyle(color: teal100),
                     decoration: _fieldDecoration('اسم المنتج'),
+                  ),
+                  const SizedBox(height: 12),
+                  _classSelector(
+                    selectedClasses: selectedClasses,
+                    onChanged: (updated) => setDialogState(() {
+                      selectedClasses
+                        ..clear()
+                        ..addAll(updated);
+                    }),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -1617,6 +1768,17 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                           );
                           return;
                         }
+                        if (selectedClasses.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'يرجى اختيار فصل واحد على الأقل',
+                              ),
+                              backgroundColor: red500,
+                            ),
+                          );
+                          return;
+                        }
                         try {
                           final product = ProductModel(
                             id: '',
@@ -1635,10 +1797,18 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                             imageUrls: imageCtrl.text.isEmpty
                                 ? []
                                 : [imageCtrl.text],
+                            classIds: selectedClasses.toList(),
                             isActive: true,
+                            // Sentinel that is NOT null / 'ALL' / 'M' / 'F', so the
+                            // old gender-based store (builds from before class
+                            // gating) filters this product OUT and shows an empty
+                            // store. New builds ignore userGender and filter by
+                            // classIds, so they are unaffected. Keep this value in
+                            // sync with functions/block_old_store_versions.js.
+                            userGender: 'CLASS_ONLY',
                             createdAt: DateTime.now(),
                           );
-                          await widget.storeRepo.createProduct(product, 'ALL');
+                          await widget.storeRepo.createProduct(product);
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -1676,6 +1846,14 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     final imageCtrl = TextEditingController(
       text: product.imageUrls.isNotEmpty ? product.imageUrls.first : '',
     );
+    // Only classes this admin is scoped to are editable; any classes the
+    // product already had outside that scope are preserved untouched.
+    final Set<String> selectedClasses = product.classIds
+        .where((c) => widget.allowedClasses.contains(c))
+        .toSet();
+    final List<String> otherClasses = product.classIds
+        .where((c) => !widget.allowedClasses.contains(c))
+        .toList();
 
     showDialog(
       context: context,
@@ -1695,6 +1873,15 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                     controller: titleCtrl,
                     style: TextStyle(color: teal100),
                     decoration: _fieldDecoration('اسم المنتج'),
+                  ),
+                  const SizedBox(height: 12),
+                  _classSelector(
+                    selectedClasses: selectedClasses,
+                    onChanged: (updated) => setDialogState(() {
+                      selectedClasses
+                        ..clear()
+                        ..addAll(updated);
+                    }),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -1810,6 +1997,17 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                 onPressed: isUploadingImage
                     ? null
                     : () async {
+                        if (selectedClasses.isEmpty && otherClasses.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'يرجى اختيار فصل واحد على الأقل',
+                              ),
+                              backgroundColor: red500,
+                            ),
+                          );
+                          return;
+                        }
                         try {
                           final updated = product.copyWith(
                             title: titleCtrl.text,
@@ -1827,6 +2025,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                             imageUrls: imageCtrl.text.isEmpty
                                 ? []
                                 : [imageCtrl.text],
+                            classIds: [...selectedClasses, ...otherClasses],
                             updatedAt: DateTime.now(),
                           );
                           await widget.storeRepo.updateProduct(updated);
@@ -1931,9 +2130,14 @@ class _AdminOrdersTab extends StatefulWidget {
   final OrderRepository orderRepo;
   final Widget Function(OrderModel order) buildOrderCard;
 
+  /// The classes this store admin may manage (`UserModel.storeAdminClasses`).
+  /// Only orders whose buyer's class is in this list are shown.
+  final List<String> allowedClasses;
+
   const _AdminOrdersTab({
     required this.orderRepo,
     required this.buildOrderCard,
+    required this.allowedClasses,
   });
 
   @override
@@ -1946,6 +2150,15 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
   List<OrderModel> _allOrders = [];
 
   List<OrderModel> get _filtered => _allOrders.where((o) {
+    // Class scope: only orders whose buyer's class is one this admin manages.
+    // Orders created before class stamping have no `userClass` and are hidden
+    // until backfilled (see functions/backfill_order_classes.js).
+    final orderClass = (o.metadata?['userClass'] as String?)?.trim();
+    if (orderClass == null ||
+        orderClass.isEmpty ||
+        !widget.allowedClasses.contains(orderClass)) {
+      return false;
+    }
     if (_selectedGender == null) return true;
     final g = o.metadata?['userGender'] as String?;
     return g == _selectedGender;
@@ -1998,6 +2211,35 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
               ),
             ),
 
+            // ── Bulk cancel ──
+            Builder(
+              builder: (context) {
+                final cancellable = filtered
+                    .where(
+                      (o) =>
+                          o.status == OrderStatus.pending ||
+                          o.status == OrderStatus.processing,
+                    )
+                    .toList();
+                if (cancellable.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _confirmCancelAll(cancellable),
+                      icon: const Icon(Icons.cancel_schedule_send, size: 18),
+                      label: Text('إلغاء كل الطلبات (${cancellable.length})'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: red300,
+                        side: BorderSide(color: red500.withValues(alpha: 0.6)),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
             // ── Orders list ──
             Expanded(
               child: filtered.isEmpty
@@ -2028,6 +2270,81 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
           ],
         );
       },
+    );
+  }
+
+  Future<void> _confirmCancelAll(List<OrderModel> orders) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'إلغاء كل الطلبات؟',
+          style: TextStyle(fontFamily: 'Alexandria'),
+        ),
+        content: Text(
+          'سيتم إلغاء ${orders.length} طلب وإرجاع النقاط لأصحابها. '
+          'لا يمكن التراجع عن هذا الإجراء.',
+          style: const TextStyle(fontFamily: 'Alexandria'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'تراجع',
+              style: TextStyle(fontFamily: 'Alexandria'),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: red500,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text(
+              'إلغاء الكل',
+              style: TextStyle(fontFamily: 'Alexandria'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _cancelAll(orders);
+    }
+  }
+
+  Future<void> _cancelAll(List<OrderModel> orders) async {
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    var success = 0;
+    var failed = 0;
+    for (final order in orders) {
+      try {
+        await widget.orderRepo.updateOrderStatus(
+          order.id,
+          OrderStatus.cancelled,
+        );
+        success++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop(); // close loader
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          failed == 0
+              ? 'تم إلغاء $success طلب'
+              : 'تم إلغاء $success طلب، وفشل $failed',
+          style: const TextStyle(fontFamily: 'Alexandria'),
+        ),
+      ),
     );
   }
 

@@ -14,6 +14,9 @@ import 'package:church/shared/points_sync_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../shared/widgets.dart';
+import '../Store/points_history_screen.dart';
+
 /// Opened when the servant taps an attendance-type card in [ServantHomeView].
 ///
 /// Layout:
@@ -102,16 +105,18 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
       _filtered = q.isEmpty
           ? List.from(widget.cubit.users ?? [])
           : (widget.cubit.users ?? [])
-                .where((u) =>
-                    normalizeArabic(u.fullName.toLowerCase()).contains(q))
+                .where(
+                  (u) => normalizeArabic(u.fullName.toLowerCase()).contains(q),
+                )
                 .toList();
     });
   }
 
   // ─── Toggle attendance ────────────────────────────────────────────────────
 
-  void _toggle(String userId) =>
-      setState(() => _attendanceMap[userId] = !(_attendanceMap[userId] ?? false));
+  void _toggle(String userId) => setState(
+    () => _attendanceMap[userId] = !(_attendanceMap[userId] ?? false),
+  );
 
   // ─── Points dialog ────────────────────────────────────────────────────────
 
@@ -141,7 +146,11 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                       color: _primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(Icons.person_rounded, color: _primary, size: 22),
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: _primary,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -182,8 +191,9 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                 hint: 'أدخل رقماً (موجب أو سالب)',
                 icon: Icons.add_circle_outline_rounded,
                 primaryColor: _primary,
-                keyboardType:
-                    const TextInputType.numberWithOptions(signed: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^-?\d*')),
                 ],
@@ -212,7 +222,8 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         side: BorderSide(color: Colors.grey[300]!),
                       ),
                       child: const Text(
@@ -250,7 +261,8 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       child: const Text(
                         'تطبيق',
@@ -281,7 +293,9 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
     try {
       setState(() => _isSubmitting = true);
       await _pointsService.setPoints(
-        user.id, pts, reason,
+        user.id,
+        pts,
+        reason,
         widget.cubit.currentUser?.id ?? 'system',
       );
       final updated = await _pointsService.getUserPoints(user.id);
@@ -334,20 +348,21 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
 
       for (final e in _attendanceMap.entries) {
         if (!e.value) continue;
-        final user =
-            widget.cubit.users!.firstWhere((u) => u.id == e.key);
+        final user = widget.cubit.users!.firstWhere((u) => u.id == e.key);
 
-        list.add(AttendanceModel(
-          id: '',
-          userId: user.id,
-          userName: user.fullName,
-          userType: user.userType,
-          date: attendanceDate,
-          attendanceType: _typeString(widget.attendanceKey),
-          status: AttendanceStatus.present,
-          checkInTime: now,
-          createdAt: now,
-        ));
+        list.add(
+          AttendanceModel(
+            id: '',
+            userId: user.id,
+            userName: user.fullName,
+            userType: user.userType,
+            date: attendanceDate,
+            attendanceType: _typeString(widget.attendanceKey),
+            status: AttendanceStatus.present,
+            checkInTime: now,
+            createdAt: now,
+          ),
+        );
 
         if (user.userType.code == UserType.child.code) {
           toAdd[user.id] =
@@ -359,7 +374,8 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
 
       for (final e in toAdd.entries) {
         await _pointsService.setPoints(
-          e.key, e.value,
+          e.key,
+          e.value,
           'حضور ${widget.label}',
           widget.cubit.currentUser?.id ?? 'system',
         );
@@ -376,25 +392,35 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
 
   String _typeString(String key) {
     switch (key) {
-      case 'holy_mass':     return holyMass;
-      case 'sunday_school': return sunday;
-      case 'hymns':         return hymns;
-      case 'bible':         return bibleClass;
-      case 'visit':         return visit;
-      default:              return '';
+      case 'holy_mass':
+        return holyMass;
+      case 'sunday_school':
+        return sunday;
+      case 'hymns':
+        return hymns;
+      case 'bible':
+        return bibleClass;
+      case 'visit':
+        return visit;
+      default:
+        return '';
     }
   }
 
   void _snack(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg,
-          style: const TextStyle(fontFamily: 'Alexandria', fontSize: 14)),
-      backgroundColor: error ? Colors.red[600] : Colors.green[600],
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.all(16),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: const TextStyle(fontFamily: 'Alexandria', fontSize: 14),
+        ),
+        backgroundColor: error ? Colors.red[600] : Colors.green[600],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
   }
 
   // ─── Build ────────────────────────────────────────────────────────────────
@@ -421,8 +447,7 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
           if (_presentCount > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: _CounterChip(
-                  count: _presentCount, color: _primary),
+              child: _CounterChip(count: _presentCount, color: _primary),
             ),
 
           // ── Children list ─────────────────────────────────────────────────
@@ -435,19 +460,17 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (_, i) {
                       final user = _filtered[i];
-                      final present =
-                          _attendanceMap[user.id] ?? false;
-                      final pts =
-                          _pointsMap[user.id] ?? user.couponPoints;
+                      final present = _attendanceMap[user.id] ?? false;
+                      final pts = _pointsMap[user.id] ?? user.couponPoints;
                       return _ChildCard(
                         user: user,
                         isPresent: present,
                         points: pts,
                         primaryColor: _primary,
                         secondaryColor: _secondary,
-                        canEdit: _canEditPoints &&
-                            user.userType.code ==
-                                UserType.child.code,
+                        canEdit:
+                            _canEditPoints &&
+                            user.userType.code == UserType.child.code,
                         onTap: () => _toggle(user.id),
                         onEdit: () => _showPointsDialog(user),
                       );
@@ -522,8 +545,11 @@ class _AttendanceHeader extends StatelessWidget {
               Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white, size: 20),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   Container(
@@ -579,21 +605,26 @@ class _AttendanceHeader extends StatelessWidget {
                       fontSize: 14,
                       color: Color(0xFF94A3B8),
                     ),
-                    prefixIcon: Icon(Icons.search_rounded,
-                        color: primaryColor, size: 20),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: primaryColor,
+                      size: 20,
+                    ),
                     suffixIcon: ValueListenableBuilder<TextEditingValue>(
                       valueListenable: searchCtrl,
                       builder: (_, val, __) => val.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.close_rounded,
-                                  size: 18, color: Color(0xFF94A3B8)),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: Color(0xFF94A3B8),
+                              ),
                               onPressed: searchCtrl.clear,
                             )
                           : const SizedBox.shrink(),
                     ),
                     border: InputBorder.none,
-                    contentPadding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
@@ -755,6 +786,21 @@ class _ChildCard extends StatelessWidget {
 
                 // ── Edit button ────────────────────────────────────────────
                 if (canEdit) ...[
+                  IconButton(
+                    onPressed: () => navigateTo(
+                      context,
+                      PointsHistoryScreen(
+                        childId: user.id,
+                        childName: user.fullName,
+                      ),
+                    ),
+                    icon: Icon(
+                      Icons.history,
+                      color: isPresent ? Colors.white : primaryColor,
+                      size: 22,
+                    ),
+                    tooltip: 'سجل النقاط',
+                  ),
                   _ActionBtn(
                     icon: Icons.edit_rounded,
                     color: isPresent
@@ -778,9 +824,7 @@ class _ChildCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: isPresent
-                          ? Colors.white
-                          : Colors.transparent,
+                      color: isPresent ? Colors.white : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isPresent
@@ -909,8 +953,7 @@ class _EmptySearch extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off_rounded,
-              size: 60, color: Colors.grey[300]),
+          Icon(Icons.search_off_rounded, size: 60, color: Colors.grey[300]),
           const SizedBox(height: 14),
           Text(
             'لا نتائج لـ "$query"',
@@ -951,7 +994,11 @@ class _SubmitBar extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-          20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
+        20,
+        12,
+        20,
+        MediaQuery.of(context).padding.bottom + 12,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -973,9 +1020,7 @@ class _SubmitBar extends StatelessWidget {
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
                 )
-              : LinearGradient(
-                  colors: [Colors.grey[300]!, Colors.grey[400]!],
-                ),
+              : LinearGradient(colors: [Colors.grey[300]!, Colors.grey[400]!]),
           boxShadow: enabled
               ? [
                   BoxShadow(
@@ -997,13 +1042,18 @@ class _SubmitBar extends StatelessWidget {
                       width: 24,
                       height: 24,
                       child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2.5),
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded,
-                            color: Colors.white, size: 22),
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           presentCount > 0
@@ -1013,9 +1063,7 @@ class _SubmitBar extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Alexandria',
-                            color: enabled
-                                ? Colors.white
-                                : Colors.grey[500],
+                            color: enabled ? Colors.white : Colors.grey[500],
                           ),
                         ),
                       ],
@@ -1065,9 +1113,11 @@ class _DialogField extends StatelessWidget {
         prefixIcon: Icon(icon, color: primaryColor, size: 20),
         labelStyle: TextStyle(fontFamily: 'Alexandria', color: primaryColor),
         hintStyle: const TextStyle(
-            fontFamily: 'Alexandria', color: Color(0xFF94A3B8), fontSize: 13),
-        border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          fontFamily: 'Alexandria',
+          color: Color(0xFF94A3B8),
+          fontSize: 13,
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -1078,8 +1128,10 @@ class _DialogField extends StatelessWidget {
         ),
         filled: true,
         fillColor: const Color(0xFFF8FAFC),
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: 14,
+          horizontal: 14,
+        ),
       ),
     );
   }

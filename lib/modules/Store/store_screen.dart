@@ -15,9 +15,10 @@ import '../../core/models/user/user_model.dart';
 import '../../core/providers/cart_provider.dart';
 import '../../core/repositories/order_repository.dart';
 import '../../core/repositories/store_repository.dart';
+import '../../core/services/store_access_service.dart';
 import '../../core/styles/colors.dart';
-import '../../core/utils/gender_enum.dart';
 import '../../core/utils/userType_enum.dart';
+import '../../shared/store_update_required_screen.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -32,18 +33,30 @@ class _StoreScreenState extends State<StoreScreen> {
   final OrderRepository _orderRepo = OrderRepository();
   String _selectedCategory = 'الكل';
   List<String> _categories = ['الكل'];
-  String? _userGenderCode; // Store the current user's gender code
+  String? _userClass; // The current user's class (matches UserModel.userClass)
   String? _currentUserId;
   bool _isChildUser = false;
   int _monthlyPurchasedItems = 0;
   StreamSubscription<int>? _monthlyPurchasesSub;
   bool _isLoadingUser = true;
+  bool _isCheckingAccess = true;
+  bool _accessAllowed = true;
 
   @override
   void initState() {
     super.initState();
+    _checkStoreAccess();
     _loadCurrentUser();
     _loadCategories();
+  }
+
+  Future<void> _checkStoreAccess() async {
+    final allowed = await StoreAccessService.isStoreAccessAllowed();
+    if (!mounted) return;
+    setState(() {
+      _accessAllowed = allowed;
+      _isCheckingAccess = false;
+    });
   }
 
   @override
@@ -65,7 +78,7 @@ class _StoreScreenState extends State<StoreScreen> {
           final userData = UserModel.fromMap(userDoc.data(), id: userId);
           setState(() {
             _currentUserId = userId;
-            _userGenderCode = userData.gender.code;
+            _userClass = userData.userClass;
             _isChildUser = userData.userType == UserType.child;
             _isLoadingUser = false;
           });
@@ -151,6 +164,16 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isCheckingAccess) {
+      return ThemedScaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: teal100),
+        ),
+      );
+    }
+    if (!_accessAllowed) {
+      return const StoreUpdateRequiredScreen();
+    }
     return StreamBuilder<bool>(
       stream: _storeRepo.watchStoreAvailability(),
       initialData: true,
@@ -366,14 +389,12 @@ class _StoreScreenState extends State<StoreScreen> {
 
               // Products Grid with StreamBuilder
               StreamBuilder<List<ProductModel>>(
-                stream: _isLoadingUser || _userGenderCode == null
+                stream: _isLoadingUser || _userClass == null || _userClass!.isEmpty
                     ? const Stream.empty()
                     : (_selectedCategory == 'الكل'
-                          ? _storeRepo.watchProductsByUserGender(
-                              _userGenderCode!,
-                            )
-                          : _storeRepo.watchProductsByUserGenderAndCategory(
-                              _userGenderCode!,
+                          ? _storeRepo.watchProductsByClass(_userClass!)
+                          : _storeRepo.watchProductsByClassAndCategory(
+                              _userClass!,
                               _selectedCategory,
                             )),
                 builder: (context, snapshot) {

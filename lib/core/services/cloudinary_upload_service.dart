@@ -8,7 +8,10 @@ import 'package:image_picker/image_picker.dart';
 /// Uploads images to Cloudinary using an unsigned upload preset.
 class CloudinaryUploadService {
   static const int _maxFileSizeInBytes = 5 * 1024 * 1024;
+  static const int _maxPdfSizeInBytes = 20 * 1024 * 1024;
   static const Duration _uploadTimeout = Duration(seconds: 30);
+  // PDFs can take longer to upload than a compressed image.
+  static const Duration _pdfUploadTimeout = Duration(seconds: 60);
 
   final ImagePicker _picker;
   final http.Client _httpClient;
@@ -108,6 +111,26 @@ class CloudinaryUploadService {
     );
   }
 
+  /// Upload a class's curriculum PDF.
+  ///
+  /// Uses Cloudinary's `raw/upload` endpoint (not `image/upload`) since a
+  /// PDF isn't an image resource, and a larger size limit than product
+  /// images since curriculum PDFs with many lessons can be sizeable.
+  ///
+  /// [className] is used as a stable public ID so re-uploading a new PDF for
+  /// the same class overwrites the previous file instead of orphaning it.
+  Future<String> uploadCurriculumPdf(File pdfFile, String className) {
+    final safeClassName = className
+        .trim()
+        .replaceAll(RegExp(r'[^\w؀-ۿ]+'), '_');
+    return _uploadRawBytes(
+      bytes: pdfFile.readAsBytesSync(),
+      filename: 'curriculum_$safeClassName.pdf',
+      folder: '$_baseFolder/curriculum',
+      publicId: 'curriculum/curriculum_$safeClassName',
+    );
+  }
+
   // ── Core upload ───────────────────────────────────────────────────────────
 
   Future<String> _uploadImageBytes({
@@ -149,6 +172,64 @@ class CloudinaryUploadService {
     }
 
     final response = await _httpClient.send(request).timeout(_uploadTimeout);
+    final responseBody = await response.stream.bytesToString();
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final errorMessage = _extractErrorMessage(responseBody);
+      throw Exception('Cloudinary upload failed: $errorMessage');
+    }
+
+    final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
+    final secureUrl = decoded['secure_url'] as String?;
+    if (secureUrl == null || secureUrl.isEmpty) {
+      throw Exception('Cloudinary did not return a secure_url.');
+    }
+
+    return secureUrl;
+  }
+
+  /// Uploads a non-image file (e.g. a PDF) via Cloudinary's `raw/upload`
+  /// endpoint. Kept separate from `_uploadImageBytes` since raw files have a
+  /// different size limit, timeout, and endpoint than product images.
+  Future<String> _uploadRawBytes({
+    required List<int> bytes,
+    required String filename,
+    required String folder,
+    String? publicId,
+  }) async {
+    if (!isConfigured) {
+      throw Exception(
+        'Cloudinary is not configured. '
+        'Pass CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET via --dart-define.',
+      );
+    }
+
+    if (bytes.length > _maxPdfSizeInBytes) {
+      throw Exception('File must be 20 MB or smaller.');
+    }
+
+    final uri = Uri.parse(
+      'https://api.cloudinary.com/v1_1/$_cloudName/raw/upload',
+    );
+
+    final request = http.MultipartRequest('POST', uri)
+      ..fields['upload_preset'] = _uploadPreset
+      ..fields['folder'] = folder
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename.isEmpty ? 'file.pdf' : filename,
+        ),
+      );
+
+    if (publicId != null && publicId.isNotEmpty) {
+      request.fields['public_id'] = publicId;
+    }
+
+    final response = await _httpClient
+        .send(request)
+        .timeout(_pdfUploadTimeout);
     final responseBody = await response.stream.bytesToString();
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

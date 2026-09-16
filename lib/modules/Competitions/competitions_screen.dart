@@ -48,6 +48,12 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
   final Map<String, Map<String, dynamic>> _userResults = {};
   bool _loadingResults = false;
   bool _pendingResultsReload = false;
+  // Guards the competitions list from rendering until the user's completed-
+  // competition results have finished loading from Firestore. Without this,
+  // on a slow connection every card briefly renders as "not solved" (since
+  // `_userResults` starts empty), letting a child tap into and re-solve a
+  // competition they already completed before the real status arrives.
+  bool _initialResultsLoaded = false;
 
   bool get _isAdminUser =>
       widget.type.code == UserType.priest.code ||
@@ -82,7 +88,12 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
       }
     }
 
-    if (mounted) setState(() => _loadingResults = false);
+    if (mounted) {
+      setState(() {
+        _loadingResults = false;
+        _initialResultsLoaded = true;
+      });
+    }
 
     if (_pendingResultsReload) {
       _pendingResultsReload = false;
@@ -95,6 +106,9 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
   ) async {
     _userResults.clear();
     _pendingResultsReload = false;
+    if (!_isAdminUser) {
+      setState(() => _initialResultsLoaded = false);
+    }
     if (_isAdminUser) {
       await cubit.loadAllCompetitions();
     } else {
@@ -246,7 +260,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                     competitions.isNotEmpty &&
                     !_isAdminUser &&
                     !_loadingResults &&
-                    _userResults.isEmpty) {
+                    !_initialResultsLoaded) {
                   Future.microtask(
                     () => _loadUserResults(competitions, cubit),
                   );
@@ -333,6 +347,18 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                         ),
                       ],
                     ),
+                  );
+                }
+
+                // Don't reveal any competition card to a regular user until we
+                // know, for certain, which ones they've already solved. On a
+                // slow connection `_userResults` is still empty at this point,
+                // so without this gate every card would briefly render as
+                // "new"/unsolved and a child could tap in and solve a
+                // competition a second time before the real status arrives.
+                if (!_isAdminUser && !_initialResultsLoaded) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.green),
                   );
                 }
 

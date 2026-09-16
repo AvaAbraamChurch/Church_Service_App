@@ -14,7 +14,13 @@ class ProductModel {
   final int stock;
   final bool isActive;
   final int? discount;
-  final String? userGender; // User gender code (e.g., 'M' for Male, 'F' for Female, or 'ALL')
+  @Deprecated('Products are now scoped by class via classIds, not gender.')
+  final String? userGender; // Legacy field, kept for backward compatibility only.
+  /// The classes (matching `UserModel.userClass`) this product is visible to.
+  /// A child only sees products whose `classIds` contains their own class.
+  /// Empty list means the product isn't assigned to any class yet and will
+  /// not be shown to any child until an admin assigns it.
+  final List<String> classIds;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final Map<String, dynamic>? metadata;
@@ -30,6 +36,7 @@ class ProductModel {
     this.isActive = true,
     this.discount,
     this.userGender,
+    this.classIds = const [],
     this.createdAt,
     this.updatedAt,
     this.metadata,
@@ -47,6 +54,7 @@ class ProductModel {
     bool? isActive,
     int? discount,
     String? userGender,
+    List<String>? classIds,
     DateTime? createdAt,
     DateTime? updatedAt,
     Map<String, dynamic>? metadata,
@@ -62,6 +70,7 @@ class ProductModel {
       isActive: isActive ?? this.isActive,
       discount: discount ?? this.discount,
       userGender: userGender ?? this.userGender,
+      classIds: classIds ?? this.classIds,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       metadata: metadata ?? this.metadata,
@@ -81,6 +90,7 @@ class ProductModel {
       'isActive': isActive,
       'discount': discount,
       'userGender': userGender,
+      'classIds': classIds,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
       'metadata': metadata,
@@ -115,6 +125,9 @@ class ProductModel {
       isActive: map['isActive'] is bool ? map['isActive'] as bool : (map['isActive'] == null ? true : (map['isActive'].toString().toLowerCase() == 'true')),
       discount: (map['discount'] is int) ? map['discount'] as int : int.tryParse(map['discount']?.toString() ?? ''),
       userGender: map['userGender']?.toString(),
+      classIds: (map['classIds'] is Iterable)
+          ? List<String>.from((map['classIds'] as Iterable).whereType<String>())
+          : <String>[],
       createdAt: parseDate(map['createdAt']),
       updatedAt: parseDate(map['updatedAt']),
       metadata: (map['metadata'] is Map) ? Map<String, dynamic>.from(map['metadata']) : null,
@@ -145,7 +158,7 @@ class ProductModel {
 
   @override
   String toString() {
-    return 'ProductModel(id: $id, title: $title, price: $price, images: ${imageUrls.length}, category: $category, stock: $stock, isActive: $isActive, discount: $discount, userGender: $userGender, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ProductModel(id: $id, title: $title, price: $price, images: ${imageUrls.length}, category: $category, stock: $stock, isActive: $isActive, discount: $discount, classIds: $classIds, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -162,7 +175,7 @@ class ProductModel {
         other.stock == stock &&
         other.isActive == isActive &&
         other.discount == discount &&
-        other.userGender == userGender &&
+        _listEquals(other.classIds, classIds) &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
   }
@@ -178,7 +191,7 @@ class ProductModel {
         stock.hashCode ^
         isActive.hashCode ^
         (discount?.hashCode ?? 0) ^
-        (userGender?.hashCode ?? 0) ^
+        classIds.fold(0, (p, e) => p ^ e.hashCode) ^
         (createdAt?.hashCode ?? 0) ^
         (updatedAt?.hashCode ?? 0);
   }

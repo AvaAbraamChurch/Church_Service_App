@@ -40,6 +40,21 @@ service cloud.firestore {
       );
     }
 
+    // Servant/super-servant/priest allowed to manage weekly curriculum for
+    // `className` — priests bypass the per-class check like everywhere else.
+    function isCurriculumManagerFor(className) {
+      return isAdmin() || (
+        isChurchStaff() && (
+          currentUserData().userType == 'PR' ||
+          // A staff member may manage the curriculum for their own class...
+          currentUserData().userClass == className ||
+          // ...plus any classes explicitly assigned to them.
+          ('curriculumClasses' in currentUserData() &&
+            currentUserData().curriculumClasses.hasAny([className]))
+        )
+      );
+    }
+
     function canReadUser(userId) {
       return signedIn() && (isSelf(userId) || isChurchStaff() || isAdmin());
     }
@@ -166,6 +181,17 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if true;
       allow write: if isStoreAdmin() || isAdmin();
+    }
+
+    // Published lessons are readable by anyone signed in (children view
+    // their own class's lessons client-side, same pattern as `products`
+    // being class-filtered client-side rather than in rules). Drafts are
+    // only visible to the servant/priest who can manage that class.
+    match /weeklyLessons/{lessonId} {
+      allow read: if resource.data.status == 'published' ||
+        isCurriculumManagerFor(resource.data.className);
+      allow create: if isCurriculumManagerFor(request.resource.data.className);
+      allow update, delete: if isCurriculumManagerFor(resource.data.className);
     }
 
     // -------------------- store / orders --------------------

@@ -51,8 +51,11 @@ class AudioPlayerService {
     });
   }
 
-  /// Play audio from URL
-  Future<void> play(String audioUrl) async {
+  /// Play a hymn's audio. If [filePath] points at a downloaded local copy the
+  /// audio plays from disk (works fully offline); otherwise it streams from
+  /// [audioUrl]. [audioUrl] is still used as the identity key so play/pause
+  /// and `isCurrentAudio` behave the same whether local or streamed.
+  Future<void> play(String audioUrl, {String? filePath}) async {
     try {
       isLoadingNotifier.value = true;
 
@@ -65,7 +68,10 @@ class AudioPlayerService {
       if (_playerState == PlayerState.paused && _currentAudioUrl == audioUrl) {
         await _audioPlayer.resume();
       } else {
-        await _audioPlayer.play(UrlSource(audioUrl));
+        final source = (filePath != null && filePath.isNotEmpty)
+            ? DeviceFileSource(filePath)
+            : UrlSource(audioUrl);
+        await _audioPlayer.play(source);
       }
     } catch (e) {
       rethrow;
