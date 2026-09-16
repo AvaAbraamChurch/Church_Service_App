@@ -9,6 +9,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'transfer_children_screen.dart';
+
 /// Screen for managing class names - Accessible only to Priests and Super Servants
 class ManageClassesScreen extends StatefulWidget {
   const ManageClassesScreen({super.key});
@@ -532,6 +534,16 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                   centerTitle: true,
                   elevation: 0,
                   actions: [
+                    IconButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TransferChildrenScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.swap_horiz),
+                      tooltip: 'نقل المخدومين',
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(left: 8.0),
                       child: Center(

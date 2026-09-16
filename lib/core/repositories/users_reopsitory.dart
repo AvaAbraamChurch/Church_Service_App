@@ -166,4 +166,28 @@ class UsersRepository {
 
 
 
+
+  /// Move a set of users to [newClass] in one (chunked) batch. Used by the
+  /// 'transfer children between classes' admin flow. `newClass` must be a
+  /// class NAME from the `classes` collection (same value assigned in the
+  /// edit-user screen), so moved children keep correct store/competition/
+  /// curriculum/attendance scoping.
+  Future<void> transferUsersToClass(
+    List<String> userIds,
+    String newClass,
+  ) async {
+    if (userIds.isEmpty) return;
+    const chunkSize = 400; // Firestore caps a batch at 500 writes.
+    for (var i = 0; i < userIds.length; i += chunkSize) {
+      final batch = _firestore.batch();
+      for (final id in userIds.skip(i).take(chunkSize)) {
+        batch.update(_firestore.collection('users').doc(id), {
+          'userClass': newClass,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+  }
+
 }
