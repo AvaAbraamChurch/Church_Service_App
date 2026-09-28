@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
+import 'package:flutter/foundation.dart';
 class BirthdayNotificationTriggerService {
   final FirebaseFunctions _functions;
 
@@ -23,7 +24,7 @@ class BirthdayNotificationTriggerService {
         'users': result.data['users'] ?? [],
       };
     } catch (e) {
-      print('Error triggering birthday notifications: $e');
+      debugPrint('Error triggering birthday notifications: $e');
       return {
         'success': false,
         'message': 'فشل إرسال الإشعارات: ${e.toString()}',
@@ -38,7 +39,7 @@ class BirthdayNotificationTriggerService {
       final result = await triggerBirthdayNotifications();
       return (result['count'] as int) > 0;
     } catch (e) {
-      print('Error checking birthdays: $e');
+      debugPrint('Error checking birthdays: $e');
       return false;
     }
   }

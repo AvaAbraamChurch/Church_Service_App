@@ -319,7 +319,7 @@ class _CreateCompetitionScreenState extends State<CreateCompetitionScreen> {
 
         return ThemedScaffold(
           appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(70),
+            preferredSize: const Size.fromHeight(78),
             child: Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

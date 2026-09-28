@@ -2,6 +2,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/store/product_model.dart';
 
+/// One page of products, the cursor to continue from, and whether more remain.
+class ProductPage {
+  final List<ProductModel> products;
+  final DocumentSnapshot? lastDoc;
+  final bool hasMore;
+  const ProductPage({
+    required this.products,
+    required this.lastDoc,
+    required this.hasMore,
+  });
+}
+
 /// Repository for managing store products with Firestore integration.
 /// Provides real-time streams and CRUD operations for products.
 class StoreRepository {
@@ -21,6 +33,44 @@ class StoreRepository {
   /// Reference to store settings document.
   DocumentReference<Map<String, dynamic>> get _storeSettingsDoc =>
       _firestore.collection('settings').doc('store');
+
+  /// Fetches ONE page of active products for [className] using cursor
+  /// pagination. Pass the previous page's [ProductPage.lastDoc] as [startAfter]
+  /// to get the next page. [category] null/empty/'الكل' means no category
+  /// filter. Ordered by Firestore's default document order.
+  Future<ProductPage> fetchProductsPage({
+    required String className,
+    String? category,
+    DocumentSnapshot? startAfter,
+    int pageSize = 10,
+  }) async {
+    Query query = _productsCollection
+        .where('isActive', isEqualTo: true)
+        .where('classIds', arrayContains: className);
+    if (category != null && category.isNotEmpty && category != 'الكل') {
+      query = query.where('category', isEqualTo: category);
+    }
+    // Fetch one extra doc to know whether another page exists.
+    query = query.limit(pageSize + 1);
+    if (startAfter != null) {
+      query = query.startAfterDocument(startAfter);
+    }
+    final snapshot = await query.get();
+    final docs = snapshot.docs;
+    final hasMore = docs.length > pageSize;
+    final pageDocs = hasMore ? docs.sublist(0, pageSize) : docs;
+    final products = pageDocs
+        .map((d) => ProductModel.fromFirestore(
+              d.data() as Map<String, dynamic>,
+              d.id,
+            ))
+        .toList();
+    return ProductPage(
+      products: products,
+      lastDoc: pageDocs.isEmpty ? null : pageDocs.last,
+      hasMore: hasMore,
+    );
+  }
 
   // ==================== STREAM METHODS ====================
 

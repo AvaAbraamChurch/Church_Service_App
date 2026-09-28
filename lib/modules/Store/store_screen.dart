@@ -31,6 +31,16 @@ class _StoreScreenState extends State<StoreScreen> {
   static const int _childMonthlyPurchaseLimit = 2;
   final StoreRepository _storeRepo = StoreRepository();
   final OrderRepository _orderRepo = OrderRepository();
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  String _searchQuery = '';
+  static const int _pageSize = 10;
+  final List<ProductModel> _products = <ProductModel>[];
+  DocumentSnapshot? _lastDoc;
+  bool _hasMore = true;
+  bool _isLoadingPage = false;
+  bool _initialProductsLoad = true;
+  Object? _productsError;
   String _selectedCategory = 'الكل';
   List<String> _categories = ['الكل'];
   String? _userClass; // The current user's class (matches UserModel.userClass)
@@ -48,6 +58,69 @@ class _StoreScreenState extends State<StoreScreen> {
     _checkStoreAccess();
     _loadCurrentUser();
     _loadCategories();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 300) {
+      _loadNextPage();
+    }
+  }
+
+  /// Normalizes Arabic text for forgiving search: strips diacritics/tatweel and
+  /// unifies common letter variants (أإآ→ا, ى→ي, ة→ه) so "احمد" matches "أحمد".
+  String _normalizeArabic(String input) {
+    var out = input.toLowerCase().trim();
+    out = out.replaceAll(RegExp('[\u064B-\u0652]'), '');
+    out = out.replaceAll('\u0640', '');
+    out = out.replaceAll(RegExp('[\u0623\u0625\u0622\u0621]'), '\u0627');
+    out = out.replaceAll('\u0649', '\u064A');
+    out = out.replaceAll('\u0629', '\u0647');
+    return out;
+  }
+
+  Future<void> _loadFirstPage() async {
+    setState(() {
+      _products.clear();
+      _lastDoc = null;
+      _hasMore = true;
+      _productsError = null;
+      _initialProductsLoad = true;
+    });
+    await _loadNextPage();
+  }
+
+  Future<void> _loadNextPage() async {
+    if (_isLoadingPage || !_hasMore) return;
+    if (_userClass == null || _userClass!.isEmpty) return;
+    setState(() => _isLoadingPage = true);
+    try {
+      final page = await _storeRepo.fetchProductsPage(
+        className: _userClass!,
+        category: _selectedCategory,
+        startAfter: _lastDoc,
+        pageSize: _pageSize,
+      );
+      if (!mounted) return;
+      setState(() {
+        _products.addAll(page.products);
+        _lastDoc = page.lastDoc ?? _lastDoc;
+        _hasMore = page.hasMore;
+        _productsError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _productsError = e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingPage = false;
+          _initialProductsLoad = false;
+        });
+      }
+    }
   }
 
   Future<void> _checkStoreAccess() async {
@@ -62,6 +135,9 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   void dispose() {
     _monthlyPurchasesSub?.cancel();
+    _searchController.dispose();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -82,6 +158,7 @@ class _StoreScreenState extends State<StoreScreen> {
             _isChildUser = userData.userType == UserType.child;
             _isLoadingUser = false;
           });
+          _loadFirstPage();
 
           _startMonthlyPurchaseTracking();
         } else {
@@ -91,7 +168,7 @@ class _StoreScreenState extends State<StoreScreen> {
         setState(() => _isLoadingUser = false);
       }
     } catch (e) {
-      print('Error loading user: $e');
+      debugPrint('Error loading user: $e');
       setState(() => _isLoadingUser = false);
     }
   }
@@ -145,7 +222,7 @@ class _StoreScreenState extends State<StoreScreen> {
         ];
       });
     } catch (e) {
-      print('Error loading categories: $e');
+      debugPrint('Error loading categories: $e');
     }
   }
 
@@ -182,6 +259,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
         return ThemedScaffold(
           body: CustomScrollView(
+            controller: _scrollController,
             slivers: [
               // Modern App Bar
               SliverAppBar(
@@ -226,11 +304,23 @@ class _StoreScreenState extends State<StoreScreen> {
                       border: Border.all(color: teal300.withValues(alpha: 0.3)),
                     ),
                     child: TextField(
+                      controller: _searchController,
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: 'ابحث عن منتج...',
                         hintStyle: TextStyle(color: Colors.white60),
                         prefixIcon: Icon(Icons.search, color: teal100),
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: Icon(Icons.close, color: teal100),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    _searchQuery = '';
+                                  });
+                                },
+                              ),
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 20,
@@ -238,7 +328,9 @@ class _StoreScreenState extends State<StoreScreen> {
                         ),
                       ),
                       onChanged: (value) {
-                        // TODO: Implement search
+                        setState(() {
+                          _searchQuery = value;
+                        });
                       },
                     ),
                   ),
@@ -262,6 +354,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           setState(() {
                             _selectedCategory = category;
                           });
+                          _loadFirstPage();
                         },
                         child: AnimatedContainer(
                           duration: Duration(milliseconds: 300),
@@ -387,136 +480,149 @@ class _StoreScreenState extends State<StoreScreen> {
                   ),
                 ),
 
-              // Products Grid with StreamBuilder
-              StreamBuilder<List<ProductModel>>(
-                stream: _isLoadingUser || _userClass == null || _userClass!.isEmpty
-                    ? const Stream.empty()
-                    : (_selectedCategory == 'الكل'
-                          ? _storeRepo.watchProductsByClass(_userClass!)
-                          : _storeRepo.watchProductsByClassAndCategory(
-                              _userClass!,
-                              _selectedCategory,
-                            )),
-                builder: (context, snapshot) {
-                  // Show loading while user data is loading
-                  if (_isLoadingUser) {
-                    return SliverPadding(
-                      padding: EdgeInsets.all(16),
-                      sliver: SliverGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.7,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) => _buildLoadingCard(),
-                          childCount: 6,
-                        ),
-                      ),
-                    );
-                  }
-
-                  // Loading state
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return SliverPadding(
-                      padding: EdgeInsets.all(16),
-                      sliver: SliverGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.7,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) => _buildLoadingCard(),
-                          childCount: 6,
-                        ),
-                      ),
-                    );
-                  }
-
-                  // Error state
-                  if (snapshot.hasError) {
-                    return SliverFillRemaining(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.error_outline, size: 80, color: red500),
-                            SizedBox(height: 16),
-                            Text(
-                              'حدث خطأ في تحميل المنتجات',
-                              style: TextStyle(color: teal100, fontSize: 18),
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              snapshot.error.toString(),
-                              style: TextStyle(color: teal300, fontSize: 12),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  final products = snapshot.data ?? [];
-
-                  // Empty state
-                  if (products.isEmpty) {
-                    return SliverFillRemaining(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.shopping_bag_outlined,
-                              size: 80,
-                              color: teal300.withValues(alpha: 0.5),
-                            ),
-                            SizedBox(height: 16),
-                            Text(
-                              'لا توجد منتجات',
-                              style: TextStyle(color: teal100, fontSize: 18),
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              _selectedCategory == 'الكل'
-                                  ? 'لم يتم إضافة أي منتجات بعد'
-                                  : 'لا توجد منتجات في هذه الفئة',
-                              style: TextStyle(color: teal300, fontSize: 14),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  // Products loaded successfully
-                  return SliverPadding(
-                    padding: EdgeInsets.all(16),
-                    sliver: SliverGrid(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        childAspectRatio: 0.7,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) =>
-                            _buildProductCard(products[index], isStoreOpen),
-                        childCount: products.length,
-                      ),
-                    ),
-                  );
-                },
-              ),
+              _buildProductsSliver(isStoreOpen),
             ],
           ),
           floatingActionButton: _buildModernCartButton(isStoreOpen),
         );
       },
+    );
+  }
+
+  Widget _buildProductsSliver(bool isStoreOpen) {
+    if (_isLoadingUser || (_initialProductsLoad && _isLoadingPage)) {
+      return SliverPadding(
+        padding: const EdgeInsets.all(16),
+        sliver: SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 0.7,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _buildLoadingCard(),
+            childCount: 6,
+          ),
+        ),
+      );
+    }
+
+    if (_productsError != null && _products.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 80, color: red500),
+              const SizedBox(height: 16),
+              Text('حدث خطأ في تحميل المنتجات',
+                  style: TextStyle(color: teal100, fontSize: 18)),
+              const SizedBox(height: 8),
+              Text(_productsError.toString(),
+                  style: TextStyle(color: teal300, fontSize: 12),
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: _loadFirstPage,
+                child: Text('إعادة المحاولة',
+                    style: TextStyle(color: teal100)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final query = _normalizeArabic(_searchQuery);
+    final filtered = query.isEmpty
+        ? _products
+        : _products.where((prod) {
+            return _normalizeArabic(prod.title).contains(query) ||
+                _normalizeArabic(prod.description ?? '').contains(query) ||
+                _normalizeArabic(prod.category ?? '').contains(query);
+          }).toList();
+
+    if (filtered.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.shopping_bag_outlined,
+                    size: 80, color: teal300.withValues(alpha: 0.5)),
+                const SizedBox(height: 16),
+                Text(
+                  _searchQuery.isNotEmpty ? 'لا توجد نتائج' : 'لا توجد منتجات',
+                  style: TextStyle(color: teal100, fontSize: 18),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _searchQuery.isNotEmpty
+                      ? (_hasMore
+                          ? 'لا نتائج ضمن المنتجات المحمّلة — حمّل المزيد للبحث في الباقي.'
+                          : 'لا توجد نتائج مطابقة لبحثك')
+                      : (_selectedCategory == 'الكل'
+                          ? 'لم يتم إضافة أي منتجات بعد'
+                          : 'لا توجد منتجات في هذه الفئة'),
+                  style: TextStyle(color: teal300, fontSize: 14),
+                  textAlign: TextAlign.center,
+                ),
+                if (_searchQuery.isNotEmpty && _hasMore) ...[
+                  const SizedBox(height: 12),
+                  _isLoadingPage
+                      ? CircularProgressIndicator(color: teal100)
+                      : TextButton.icon(
+                          onPressed: _loadNextPage,
+                          icon: Icon(Icons.expand_more, color: teal100),
+                          label: Text('عرض المزيد',
+                              style: TextStyle(color: teal100)),
+                        ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 0.7,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) =>
+                  _buildProductCard(filtered[index], isStoreOpen),
+              childCount: filtered.length,
+            ),
+          ),
+        ),
+        if (_hasMore)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: Center(
+                child: _isLoadingPage
+                    ? CircularProgressIndicator(color: teal100)
+                    : TextButton.icon(
+                        onPressed: _loadNextPage,
+                        icon: Icon(Icons.expand_more, color: teal100),
+                        label: Text('عرض المزيد',
+                            style: TextStyle(color: teal100)),
+                      ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -862,7 +968,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                     children: [
                                       if (_hasDiscount(product)) ...[
                                         Text(
-                                          '\$${product.price.toStringAsFixed(2)}',
+                                          '${product.price.toStringAsFixed(0)} كوبون',
                                           style: TextStyle(
                                             color: teal300.withValues(
                                               alpha: 0.6,
@@ -880,7 +986,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                         SizedBox(height: 2),
                                       ],
                                       Text(
-                                        '\$${_getDiscountedPrice(product).toStringAsFixed(2)}',
+                                        '${_getDiscountedPrice(product).toStringAsFixed(0)} كوبون',
                                         style: TextStyle(
                                           color: _hasDiscount(product)
                                               ? red300
@@ -1103,7 +1209,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             Icon(Icons.local_offer, color: red300, size: 20),
                             SizedBox(width: 8),
                             Text(
-                              'خصم ${product.discount}% - وفر \$${(product.price - _getDiscountedPrice(product)).toStringAsFixed(2)}',
+                              'خصم ${product.discount}% - وفر ${(product.price - _getDiscountedPrice(product)).toStringAsFixed(0)} كوبون',
                               style: TextStyle(
                                 color: red300,
                                 fontSize: 14,
@@ -1149,7 +1255,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    '\$${product.price.toStringAsFixed(2)}',
+                                    '${product.price.toStringAsFixed(0)} كوبون',
                                     style: TextStyle(
                                       color: teal300.withValues(alpha: 0.6),
                                       fontSize: 16,
@@ -1166,7 +1272,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  '\$${_getDiscountedPrice(product).toStringAsFixed(2)}',
+                                  '${_getDiscountedPrice(product).toStringAsFixed(0)} كوبون',
                                   style: TextStyle(
                                     color: _hasDiscount(product)
                                         ? red300

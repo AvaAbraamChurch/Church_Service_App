@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class MessageService {
@@ -43,7 +44,7 @@ class MessageService {
       }
       return false;
     } catch (e) {
-      print('❌ Failed to send message notification: $e');
+      debugPrint('❌ Failed to send message notification: $e');
       return false;
     }
   }

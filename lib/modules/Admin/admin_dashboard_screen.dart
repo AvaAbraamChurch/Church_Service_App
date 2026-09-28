@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:church/core/services/admin_service.dart';
+import 'package:church/core/services/app_settings_service.dart';
 import 'package:church/core/utils/remote%20config/remote_config.dart';
 import 'package:church/core/services/remote_config_update_service.dart';
 import 'package:church/core/styles/themeScaffold.dart';
@@ -17,6 +18,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final AdminService _adminService = AdminService();
   final RemoteConfigService _remoteConfig = RemoteConfigService();
   final RemoteConfigUpdateService _updateService = RemoteConfigUpdateService();
+  final AppSettingsService _appSettings = AppSettingsService();
+
+  bool _clubEnabled = true;
 
   bool _isLoading = true;
   bool _isAdmin = false;
@@ -47,6 +51,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (isAdmin) {
       await _loadCurrentConfig();
+      _clubEnabled = await _appSettings.getClubEnabled();
     }
 
     setState(() => _isLoading = false);
@@ -361,6 +366,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: 16),
                   _buildThemeToggles(),
                   const SizedBox(height: 16),
+                  _buildClubToggle(),
+                  const SizedBox(height: 16),
                   _buildColorSettings(),
                   const SizedBox(height: 16),
                   _buildBackgroundImageSettings(),
@@ -593,6 +600,72 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         onChanged: onChanged,
         activeColor: gradient[1],
         activeTrackColor: gradient[0],
+      ),
+    );
+  }
+
+  Widget _buildClubToggle() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.sports_esports, color: teal700, size: 22),
+              const SizedBox(width: 8),
+              Text(
+                'النادي',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: teal900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildModernSwitch(
+            title: _clubEnabled ? 'النادي مفتوح' : 'النادي مغلق',
+            subtitle: 'فتح أو إغلاق تبويب النادي لجميع المستخدمين',
+            value: _clubEnabled,
+            icon: Icons.sports_esports,
+            gradient: [teal300, teal700],
+            onChanged: (value) async {
+              setState(() => _clubEnabled = value);
+              try {
+                await _appSettings.setClubEnabled(value);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(value ? 'تم فتح النادي' : 'تم إغلاق النادي'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                setState(() => _clubEnabled = !value);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('فشل تحديث حالة النادي'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+          ),
+        ],
       ),
     );
   }

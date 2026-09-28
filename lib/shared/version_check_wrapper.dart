@@ -27,7 +27,7 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
     try {
       await VersionCheckService.performVersionCheck(context);
     } catch (e) {
-      print('Error performing version check: $e');
+      debugPrint('Error performing version check: $e');
     }
   }
 

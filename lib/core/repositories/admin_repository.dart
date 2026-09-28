@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/models/registration_request_model.dart';
 import 'package:church/core/utils/gender_enum.dart';
@@ -30,7 +31,7 @@ class AdminRepository {
         _supabaseService = supabaseService ?? SupabasePasswordResetService(),
   // 👇 Use provided values or fallback to defaults (replace with env vars in production)
         _supabaseFunctionUrl = supabaseFunctionUrl ??
-            'https://your-project-ref.functions.supabase.co/reset-password',
+            'https://pfytemzrsgcptoxqywjs.supabase.co/functions/v1/reset-password',
         _adminApiKey = adminApiKey ??
             const String.fromEnvironment('ADMIN_API_KEY', defaultValue: '');
 
@@ -196,7 +197,7 @@ class AdminRepository {
 
       // Step 2: Try to reset password using Supabase Edge Function
       try {
-        print('🔄 Calling Supabase Edge Function for password reset...');
+        debugPrint('🔄 Calling Supabase Edge Function for password reset...');
 
         final temporaryPassword = await _supabaseService.resetUserPassword(
           // 👇 Pass email OR uid - Edge Function accepts either
@@ -207,7 +208,7 @@ class AdminRepository {
           // newPassword: 'Custom123!',  // Optional: provide custom password
         );
 
-        print('✅ Supabase Edge Function succeeded');
+        debugPrint('✅ Supabase Edge Function succeeded');
 
         // Step 3: Update Firestore with reset flags (Edge Function also does this)
         await _firestore.collection('users').doc(userId).update({
@@ -224,8 +225,8 @@ class AdminRepository {
 
       } catch (supabaseError) {
         // 👇 Fallback: If Supabase function fails, use Firebase password reset email
-        print('⚠️ Supabase Edge Function failed: $supabaseError');
-        print('🔄 Falling back to Firebase password reset email...');
+        debugPrint('⚠️ Supabase Edge Function failed: $supabaseError');
+        debugPrint('🔄 Falling back to Firebase password reset email...');
 
         // Generate a temporary password for admin reference (not stored in Firebase Auth)
         final temporaryPassword = generateTemporaryPassword();
@@ -242,7 +243,7 @@ class AdminRepository {
         // Send Firebase password reset email (user clicks link to set new password)
         await _auth.sendPasswordResetEmail(email: userEmail);
 
-        print('✅ Firebase password reset email sent to $userEmail');
+        debugPrint('✅ Firebase password reset email sent to $userEmail');
 
         // Return the generated password so admin can communicate it via secure channel
         // ⚠️ In production: Send this via SMS/secure email, not in-app alert
@@ -250,7 +251,7 @@ class AdminRepository {
       }
 
     } catch (e) {
-      print('❌ Error in resetUserPassword: $e');
+      debugPrint('❌ Error in resetUserPassword: $e');
       throw Exception('Error resetting password: $e');
     }
   }

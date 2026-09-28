@@ -4,6 +4,7 @@ import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Attendance/priest_view.dart';
 import 'package:church/modules/Attendance/visits/visit_priest_view.dart';
 import 'package:church/shared/widgets.dart';
+import 'package:church/modules/Notifications/send_notification_screen.dart';
 import 'package:flutter/material.dart';
 
 class PriestHomeView extends StatelessWidget {
@@ -110,6 +111,42 @@ class PriestHomeView extends StatelessWidget {
               },
             ),
           ),
+        ),
+        // Communication section
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 14, right: 4),
+          child: Text(
+            'التواصل',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: teal900,
+              fontFamily: 'Alexandria',
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
+        _AttendanceCard(
+          type: const _AttendanceTypeDef(
+            key: 'send_notification',
+            label: 'إرسال إشعار',
+            subtitle: 'اكتب إشعاراً وأرسله لمن تخدمهم',
+            icon: Icons.campaign_rounded,
+            gradient: [Color(0xFFEC4899), Color(0xFFDB2777)],
+            pageIndex: -1,
+          ),
+          onTap: () {
+            final me = cubit.currentUser;
+            if (me == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('جارٍ تحميل بياناتك، حاول مرة أخرى'),
+                ),
+              );
+              return;
+            }
+            navigateTo(context, SendNotificationScreen(sender: me));
+          },
         ),
       ],
     );

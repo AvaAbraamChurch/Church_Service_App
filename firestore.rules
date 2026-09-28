@@ -55,6 +55,34 @@ service cloud.firestore {
       );
     }
 
+    function userDataOf(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isChild() {
+      return currentUserExists() && currentUserData().get('userType', '') == 'CH';
+    }
+
+    // Who a child (CH) may chat with — mirrors MessagesRepository.sendMessage:
+    // any priest, or a servant (SV) of the child's own class.
+    function isChatContactForChild(userData) {
+      return userData.get('userType', '') == 'PR' || (
+        userData.get('userType', '') == 'SV' &&
+        userData.get('userClass', '') != '' &&
+        userData.get('userClass', '') == currentUserData().get('userClass', '')
+      );
+    }
+
+    // True when the signed-in user is one side of a 1:1 message doc.
+    // conversationId is "<uidA>_<uidB>", so conversationId-only queries
+    // (getConversation / deleteConversation) are provable too.
+    function isMessageParty(data) {
+      return data.get('senderId', '') == request.auth.uid ||
+        data.get('receiverId', '') == request.auth.uid ||
+        data.get('participants', []).hasAny([request.auth.uid]) ||
+        data.get('conversationId', '').split('_').hasAny([request.auth.uid]);
+    }
+
     function canReadUser(userId) {
       return signedIn() && (isSelf(userId) || isChurchStaff() || isAdmin());
     }
@@ -75,6 +103,70 @@ service cloud.firestore {
             request.resource.data.gender == resource.data.gender &&
             request.resource.data.serviceType == resource.data.serviceType &&
             request.resource.data.firstLogin == resource.data.firstLogin
+          )
+        );
+    }
+
+    // A user may always refresh their own push-notification tokens, even when
+    // their profile doc is missing fields that canSelfUpdateUser compares.
+    function isOwnTokenUpdate(userId) {
+      return isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['fcmToken', 'fcmTokens', 'fcmTokenLastUpdated']);
+    }
+
+    // ---- Competition rewards (no server needed) ----
+    // A child credits their own coupons for a competition in ONE atomic write:
+    //   competitionResults/{competitionId}_{uid}          (new, awardedPoints = N)
+    //   pointsTransactions/competition_{competitionId}_{uid} (new, points = N)
+    //   users/{uid}.couponPoints += N
+    // Fixed IDs + "must not exist before" = at most one reward per competition.
+    function competitionTxPath(competitionId, uid) {
+      return /databases/$(database)/documents/pointsTransactions/$('competition_' + competitionId + '_' + uid);
+    }
+
+    function competitionResultPath(competitionId, uid) {
+      return /databases/$(database)/documents/competitionResults/$(competitionId + '_' + uid);
+    }
+
+    function isOwnCompetitionReward(userId) {
+      return isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['couponPoints', 'lastCompetitionRewardId', 'updatedAt'])
+        && request.resource.data.lastCompetitionRewardId is string
+        && !exists(competitionTxPath(request.resource.data.lastCompetitionRewardId, userId))
+        && existsAfter(competitionTxPath(request.resource.data.lastCompetitionRewardId, userId))
+        && request.resource.data.couponPoints ==
+             resource.data.get('couponPoints', 0)
+             + getAfter(competitionTxPath(request.resource.data.lastCompetitionRewardId, userId)).data.points;
+    }
+
+    function isOwnCompetitionRewardTx(transactionId) {
+      return signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.competitionId is string
+        && transactionId == 'competition_' + request.resource.data.competitionId + '_' + request.auth.uid
+        && request.resource.data.type == 'ADDITION'
+        && request.resource.data.points is int
+        && request.resource.data.points > 0
+        && !exists(competitionResultPath(request.resource.data.competitionId, request.auth.uid))
+        && getAfter(competitionResultPath(request.resource.data.competitionId, request.auth.uid)).data.awardedPoints
+             == request.resource.data.points;
+    }
+
+    // Result docs a child creates: must belong to a real, active competition,
+    // and the reward can't exceed a sane ceiling for its number of questions.
+    function isValidOwnResult() {
+      return signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && (
+          !('awardedPoints' in request.resource.data) || (
+            request.resource.data.awardedPoints is int
+            && request.resource.data.awardedPoints >= 0
+            && exists(/databases/$(database)/documents/competitions/$(request.resource.data.competitionId))
+            && get(/databases/$(database)/documents/competitions/$(request.resource.data.competitionId)).data.get('isActive', true) != false
+            && request.resource.data.awardedPoints <=
+                 get(/databases/$(database)/documents/competitions/$(request.resource.data.competitionId)).data.get('questions', []).size() * 1000
           )
         );
     }
@@ -107,23 +199,31 @@ service cloud.firestore {
 
     // -------------------- users --------------------
     match /users/{userId} {
-      allow read: if canReadUser(userId) || isChurchStaff() || isAdmin();
+      allow read: if canReadUser(userId) || isChurchStaff() || isAdmin() ||
+        // children can see profiles of the priests/servants they may chat with
+        (isChild() && isChatContactForChild(resource.data));
       allow create: if canCreateOwnUser(userId);
-      allow update: if isChurchStaff() || isAdmin() || canSelfUpdateUser(userId);
+      allow update: if isOwnTokenUpdate(userId) || isOwnCompetitionReward(userId) || isChurchStaff() || isAdmin() || canSelfUpdateUser(userId);
       allow delete: if isChurchStaff() || isAdmin();
     }
 
     // -------------------- registration requests --------------------
     match /registration_requests/{requestId} {
       allow create: if true;
-      allow get: if isAdmin() || (signedIn() && request.auth.token.email == resource.data.email) || !signedIn();
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email == resource.data.email);
       allow list: if isChurchStaff() || isAdmin();
       allow update, delete: if isChurchStaff() || isAdmin();
     }
 
     // -------------------- notifications --------------------
     match /notifications/{notificationId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (
+        isChurchStaff() ||
+        isAdmin() ||
+        !('userId' in resource.data) ||
+        resource.data.userId == null ||
+        resource.data.userId == request.auth.uid
+      );
       allow create: if signedIn()
         && (
           !request.resource.data.keys().hasAny(['userId']) ||
@@ -203,15 +303,20 @@ service cloud.firestore {
 
     match /pointsTransactions/{transactionId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isChurchStaff() || isAdmin());
-      allow create, update, delete: if isChurchStaff() || isAdmin();
+      allow create: if isOwnCompetitionRewardTx(transactionId) || isChurchStaff() || isAdmin();
+      allow update, delete: if isChurchStaff() || isAdmin();
     }
 
     // -------------------- messaging --------------------
     match /messages/{messageId} {
       allow create: if signedIn()
         && request.resource.data.senderId == request.auth.uid
-        && request.resource.data.participants.hasAny([request.auth.uid]);
-      allow read: if signedIn() && (resource.data.participants.hasAny([request.auth.uid]) || isChurchStaff() || isAdmin());
+        && request.resource.data.receiverId is string
+        && request.resource.data.participants.hasOnly([request.auth.uid, request.resource.data.receiverId])
+        && request.resource.data.participants.hasAll([request.auth.uid, request.resource.data.receiverId])
+        // children may only message priests or servants of their own class
+        && (!isChild() || isChatContactForChild(userDataOf(request.resource.data.receiverId)));
+      allow read: if signedIn() && (isMessageParty(resource.data) || isChurchStaff() || isAdmin());
       allow update: if signedIn() && (
         isChurchStaff() ||
         isAdmin() ||
@@ -226,7 +331,7 @@ service cloud.firestore {
           request.resource.data.isSeen == true
         )
       );
-      allow delete: if signedIn() && (resource.data.participants.hasAny([request.auth.uid]) || isChurchStaff() || isAdmin());
+      allow delete: if signedIn() && (isMessageParty(resource.data) || isChurchStaff() || isAdmin());
     }
 
     match /groupChats/{groupId} {
@@ -292,12 +397,13 @@ service cloud.firestore {
     // -------------------- competitions results --------------------
     match /competitionResults/{resultId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isChurchStaff() || isAdmin());
-      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if signedIn() && (
-        isChurchStaff() ||
-        isAdmin() ||
-        resource.data.userId == request.auth.uid
-      );
+      allow create: if isValidOwnResult();
+      // NOTE: the score is currently trusted from the client on create. A
+      // child could submit an inflated score. The robust fix is to compute
+      // the score in a Cloud Function and stop shipping correct answers to
+      // the client. Until then, a user may create their own result but may
+      // NOT edit or delete it afterwards — only staff/admins can.
+      allow update, delete: if isChurchStaff() || isAdmin();
     }
 
     // Default deny

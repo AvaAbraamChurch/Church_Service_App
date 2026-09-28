@@ -33,6 +33,7 @@ class _ServantViewState extends State<ServantView>
       {}; // userId -> {attendanceType -> isPresent}
   final Map<String, int> userPointsMap = {};
   List<UserModel> filteredUsers = [];
+  bool? _presentFilter; // null = الكل, true = حاضر, false = غائب
   bool isSubmitting = false;
   final CouponPointsService _pointsService = CouponPointsService();
   final AttendanceDefaultsRepository _defaultsRepo =
@@ -99,19 +100,33 @@ class _ServantViewState extends State<ServantView>
     }
   }
 
+  String get _currentKey => attendanceTypes.firstWhere(
+        (type) => type['index'] == widget.pageIndex,
+        orElse: () => attendanceTypes[0],
+      )['key'] as String;
+
   void _filterUsers() {
     final query = searchController.text.toLowerCase();
     setState(() {
-      if (query.isEmpty) {
-        filteredUsers = List.from(widget.cubit.users!);
-      } else {
-        filteredUsers = widget.cubit.users!
+      var list = List<UserModel>.from(widget.cubit.users ?? const []);
+      if (query.isNotEmpty) {
+        list = list
             .where(
               (user) =>
                   normalizeArabic(user.fullName.toLowerCase()).contains(query),
             )
             .toList();
       }
+      if (_presentFilter != null) {
+        final key = _currentKey;
+        list = list
+            .where(
+              (user) =>
+                  (attendanceMap[user.id]?[key] ?? false) == _presentFilter,
+            )
+            .toList();
+      }
+      filteredUsers = list;
     });
   }
 
@@ -318,6 +333,18 @@ class _ServantViewState extends State<ServantView>
           ),
         );
       }
+    } on CouponWeeklyLimitException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تم الوصول للحد الأسبوعي (${e.cap} نقطة) لهذا الطفل. المتبقي هذا الأسبوع: ${e.remaining}',
+              style: const TextStyle(fontFamily: 'Alexandria'),
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -434,12 +461,16 @@ class _ServantViewState extends State<ServantView>
         final userId = entry.key;
         final points = entry.value;
 
-        await _pointsService.setPoints(
-          userId,
-          points,
-          'حضور متعدد',
-          widget.cubit.currentUser?.id ?? 'system',
-        );
+        try {
+          await _pointsService.setPoints(
+            userId,
+            points,
+            'حضور متعدد',
+            widget.cubit.currentUser?.id ?? 'system',
+          );
+        } on CouponWeeklyLimitException {
+          continue; // child hit the weekly cap — skip awarding, keep going
+        }
 
         // Update local points
         final currentPoints = await _pointsService.getUserPoints(userId);
@@ -528,6 +559,80 @@ class _ServantViewState extends State<ServantView>
     super.dispose();
   }
 
+  Widget _buildStatusFilter() {
+    final opts = <(bool?, String, Color, IconData)>[
+      (null, 'الكل', teal500, Icons.groups_rounded),
+      (true, 'حاضر', Colors.green, Icons.check_circle),
+      (false, 'غائب', Colors.red, Icons.cancel),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.filter_list_rounded, color: teal300, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: opts.map((o) {
+                  final isSel = _presentFilter == o.$1;
+                  final color = o.$3;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _presentFilter = o.$1;
+                        _filterUsers();
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSel ? color : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isSel
+                                  ? color.withValues(alpha: 0.35)
+                                  : Colors.black.withValues(alpha: 0.08),
+                              blurRadius: isSel ? 8 : 5,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(o.$4,
+                                size: 15,
+                                color: isSel ? Colors.white : color),
+                            const SizedBox(width: 5),
+                            Text(
+                              o.$2,
+                              style: TextStyle(
+                                color: isSel ? Colors.white : color,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                fontFamily: 'Alexandria',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Get the current attendance type based on pageIndex
@@ -596,7 +701,11 @@ class _ServantViewState extends State<ServantView>
           ),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
+
+        _buildStatusFilter(),
+
+        const SizedBox(height: 12),
 
         // Children cards list
         Expanded(

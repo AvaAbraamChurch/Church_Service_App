@@ -11,15 +11,15 @@
 //       String? filePath = result.files.single.path;
 //
 //       if (filePath != null) {
-//         // print("Selected image file: $filePath");
+//         // debugPrint("Selected image file: $filePath");
 //         return filePath;
 //       }
 //     } else {
 //       // User canceled the picker
-//       print("Image selection canceled.");
+//       debugPrint("Image selection canceled.");
 //     }
 //   } catch (e) {
-//     print("Error picking image: $e");
+//     debugPrint("Error picking image: $e");
 //   }
 //   return '';
 // }
@@ -41,10 +41,10 @@
 //       }
 //     } else {
 //       // User canceled the picker
-//       print("Image selection canceled.");
+//       debugPrint("Image selection canceled.");
 //     }
 //   } catch (e) {
-//     print("Error picking images: $e");
+//     debugPrint("Error picking images: $e");
 //   }
 //   return '';
 // }

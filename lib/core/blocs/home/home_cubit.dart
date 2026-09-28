@@ -1,4 +1,5 @@
 import 'package:church/core/models/user/user_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'home_states.dart';
@@ -25,7 +26,7 @@ class HomeCubit extends Cubit<HomeState> {
       return user;
     }).handleError((e) {
       emit(getUserErrorState(e.toString()));
-      print(e.toString());
+      debugPrint(e.toString());
     });
   }
 

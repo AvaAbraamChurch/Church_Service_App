@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/store/order_model.dart';
@@ -7,6 +9,7 @@ import 'package:church/core/repositories/order_repository.dart';
 import 'package:church/core/repositories/store_repository.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
 import 'package:church/core/services/store_access_service.dart';
+import 'package:church/core/services/user_classes_service.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/shared/store_update_required_screen.dart';
@@ -31,15 +34,28 @@ class _AdminDashboardState extends State<AdminDashboard>
   bool _isCheckingAccess = true;
   bool _accessAllowed = true;
 
-  /// The classes this store admin is scoped to manage. Product visibility
-  /// and product management are both restricted to these classes.
-  List<String> get _allowedClasses => widget.currentUser.storeAdminClasses;
+  /// Every class in the system. Store management is no longer scoped per
+  /// admin: anyone who can open the store admin sees, and can assign products
+  /// to, all classes. Loaded once from the users collection.
+  List<String> _allClasses = <String>[];
+  bool _classesLoaded = false;
+  StreamSubscription<List<String>>? _classesSub;
+
+  List<String> get _allowedClasses => _allClasses;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _checkStoreAccess();
+    _classesSub =
+        UserClassesService.getAvailableUserClasses().listen((classes) {
+      if (!mounted) return;
+      setState(() {
+        _allClasses = classes;
+        _classesLoaded = true;
+      });
+    });
   }
 
   Future<void> _checkStoreAccess() async {
@@ -53,6 +69,7 @@ class _AdminDashboardState extends State<AdminDashboard>
 
   @override
   void dispose() {
+    _classesSub?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -406,6 +423,7 @@ class _AdminDashboardState extends State<AdminDashboard>
     return _AdminProductsTab(
       storeRepo: _storeRepo,
       allowedClasses: _allowedClasses,
+      classesLoading: !_classesLoaded,
     );
   }
 
@@ -563,7 +581,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                     ),
                   ),
                   Text(
-                    '\$${item.totalPrice.toStringAsFixed(2)}',
+                    '${item.totalPrice.toStringAsFixed(0)} كوبون',
                     style: TextStyle(
                       color: teal100,
                       fontWeight: FontWeight.bold,
@@ -580,17 +598,17 @@ class _AdminDashboardState extends State<AdminDashboard>
           // Order Summary
           _buildOrderDetailRow(
             'المجموع الفرعي:',
-            '\$${order.subtotal.toStringAsFixed(2)}',
+            '${order.subtotal.toStringAsFixed(0)} كوبون',
           ),
           if (order.discount > 0)
             _buildOrderDetailRow(
               'الخصم:',
-              '-\$${order.discount.toStringAsFixed(2)}',
+              '- ${order.discount.toStringAsFixed(0)} كوبون',
               valueColor: red300,
             ),
           _buildOrderDetailRow(
             'الإجمالي:',
-            '\$${order.total.toStringAsFixed(2)}',
+            '${order.total.toStringAsFixed(0)} كوبون',
             valueColor: brown300,
             isBold: true,
           ),
@@ -638,6 +656,16 @@ class _AdminDashboardState extends State<AdminDashboard>
                       ),
                     ),
                   ),
+                ElevatedButton.icon(
+                  onPressed: () => _showEditOrderSheet(order),
+                  icon: Icon(Icons.edit, size: 18),
+                  label: Text('تعديل'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: teal600,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  ),
+                ),
                 ElevatedButton.icon(
                   onPressed: () => _showCancelOrderDialog(order),
                   icon: Icon(Icons.cancel, size: 18),
@@ -862,6 +890,27 @@ class _AdminDashboardState extends State<AdminDashboard>
     );
   }
 
+  void _showEditOrderSheet(OrderModel order) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _EditOrderSheet(
+        order: order,
+        orderRepo: _orderRepo,
+        onSaved: () {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('تم تعديل الطلب وتسوية النقاط والمخزون'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _updateOrderStatus(
     String orderId,
     OrderStatus status, {
@@ -869,6 +918,7 @@ class _AdminDashboardState extends State<AdminDashboard>
   }) async {
     try {
       await _orderRepo.updateOrderStatus(orderId, status, notes: notes);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تم تحديث حالة الطلب'),
@@ -876,6 +926,7 @@ class _AdminDashboardState extends State<AdminDashboard>
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('فشل في تحديث حالة الطلب'),
@@ -948,10 +999,12 @@ class _AdminDashboardState extends State<AdminDashboard>
 class _AdminProductsTab extends StatefulWidget {
   final StoreRepository storeRepo;
   final List<String> allowedClasses;
+  final bool classesLoading;
 
   const _AdminProductsTab({
     required this.storeRepo,
     required this.allowedClasses,
+    this.classesLoading = false,
   });
 
   @override
@@ -1003,6 +1056,9 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
   @override
   Widget build(BuildContext context) {
     if (widget.allowedClasses.isEmpty) {
+      if (widget.classesLoading) {
+        return Center(child: CircularProgressIndicator(color: teal300));
+      }
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -1012,13 +1068,13 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
               Icon(Icons.class_outlined, size: 64, color: teal300),
               const SizedBox(height: 16),
               Text(
-                'لم يتم تعيين أي فصل لك بعد',
+                'لا توجد فصول متاحة بعد',
                 style: TextStyle(color: teal100, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                'يرجى التواصل مع المسؤول لتعيين الفصول التي يمكنك إدارة منتجاتها.',
+                'أضف مستخدمين لديهم فصول لتظهر هنا.',
                 style: TextStyle(color: teal300, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
@@ -1547,7 +1603,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
   /// Checkbox list letting the admin pick which of their assigned classes a
   /// product should be visible to. A store admin can only ever choose from
-  /// `widget.allowedClasses` — the classes they've been scoped to manage.
+  /// `widget.allowedClasses` — every class in the system (store management
+  /// is not scoped per admin).
   Widget _classSelector({
     required Set<String> selectedClasses,
     required void Function(Set<String> updated) onChanged,
@@ -2057,6 +2114,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
   Future<void> _toggleStatus(ProductModel product) async {
     try {
       await widget.storeRepo.toggleActiveStatus(product.id, !product.isActive);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -2066,6 +2124,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
         ),
       );
     } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('فشل في تحديث حالة المنتج'),
@@ -2104,6 +2163,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     if (confirmed == true) {
       try {
         await widget.storeRepo.deleteProduct(product.id);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('تم حذف المنتج بنجاح'),
@@ -2111,6 +2171,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
           ),
         );
       } catch (_) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('فشل في حذف المنتج'),
@@ -2130,7 +2191,7 @@ class _AdminOrdersTab extends StatefulWidget {
   final OrderRepository orderRepo;
   final Widget Function(OrderModel order) buildOrderCard;
 
-  /// The classes this store admin may manage (`UserModel.storeAdminClasses`).
+  /// Every class in the system (store management is not scoped per admin).
   /// Only orders whose buyer's class is in this list are shown.
   final List<String> allowedClasses;
 
@@ -2380,6 +2441,331 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// Bottom sheet for a store admin to edit an order's items — change quantity
+/// or remove items. Shows the new total and the coupon adjustment, then saves
+/// atomically via OrderRepository.updateOrderItems.
+class _EditOrderSheet extends StatefulWidget {
+  final OrderModel order;
+  final OrderRepository orderRepo;
+  final VoidCallback onSaved;
+  const _EditOrderSheet({
+    required this.order,
+    required this.orderRepo,
+    required this.onSaved,
+  });
+
+  @override
+  State<_EditOrderSheet> createState() => _EditOrderSheetState();
+}
+
+class _EditOrderSheetState extends State<_EditOrderSheet> {
+  late List<OrderItem> _items;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = List<OrderItem>.from(widget.order.items);
+  }
+
+  double get _newTotal => _items.fold<double>(0, (s, i) => s + i.totalPrice);
+  int get _newPoints => _newTotal.round();
+  int get _oldPoints =>
+      (widget.order.metadata?['pointsDeducted'] as int?) ??
+      widget.order.total.round();
+  int get _delta => _oldPoints - _newPoints; // >0 refund to child
+
+  bool get _changed =>
+      _items.length != widget.order.items.length ||
+      _newPoints != _oldPoints ||
+      !_sameQuantities();
+
+  bool _sameQuantities() {
+    if (_items.length != widget.order.items.length) return false;
+    for (var i = 0; i < _items.length; i++) {
+      if (_items[i].productId != widget.order.items[i].productId ||
+          _items[i].quantity != widget.order.items[i].quantity) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _setQty(int index, int qty) {
+    if (qty < 1) return;
+    setState(() => _items[index] = _items[index].copyWith(quantity: qty));
+  }
+
+  void _remove(int index) => setState(() => _items.removeAt(index));
+
+  Future<void> _save() async {
+    if (_items.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.orderRepo.updateOrderItems(widget.order, _items);
+      if (!mounted) return;
+      Navigator.pop(context);
+      widget.onSaved();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذّر حفظ التعديل: $e'),
+          backgroundColor: red500,
+        ),
+      );
+    }
+  }
+
+  Widget _stepBtn(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: teal700,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: brown300.withValues(alpha: 0.3)),
+        ),
+        child: Icon(icon, color: Colors.white, size: 16),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        minChildSize: 0.4,
+        maxChildSize: 0.92,
+        builder: (context, scroll) {
+          return Container(
+            decoration: const BoxDecoration(
+              color: teal900,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: teal300.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 14, 18, 4),
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit, color: brown300, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'تعديل الطلب',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: _items.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Text(
+                            'لا توجد أصناف. ألغِ الطلب بدلاً من تركه فارغاً.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: teal300),
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: scroll,
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          itemCount: _items.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, i) {
+                            final it = _items[i];
+                            return Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: teal800.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: brown300.withValues(alpha: 0.18),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          it.productTitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${it.discountedPrice.toStringAsFixed(0)} كوبون / قطعة',
+                                          style: TextStyle(
+                                            color: teal300,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  _stepBtn(Icons.remove,
+                                      () => _setQty(i, it.quantity - 1)),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    child: Text(
+                                      '${it.quantity}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                  _stepBtn(Icons.add,
+                                      () => _setQty(i, it.quantity + 1)),
+                                  IconButton(
+                                    onPressed: () => _remove(i),
+                                    icon: Icon(Icons.delete_outline,
+                                        color: red300),
+                                    tooltip: 'حذف',
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    14,
+                    18,
+                    20 + MediaQuery.of(context).viewInsets.bottom,
+                  ),
+                  decoration: BoxDecoration(
+                    color: teal800.withValues(alpha: 0.5),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(18)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('الإجمالي الجديد',
+                              style: TextStyle(color: teal300, fontSize: 13)),
+                          Text(
+                            '$_newPoints كوبون',
+                            style: const TextStyle(
+                              color: brown300,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_delta != 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _delta > 0
+                                    ? 'يُرد للمخدوم'
+                                    : 'يُخصم من المخدوم',
+                                style:
+                                    TextStyle(color: teal300, fontSize: 13),
+                              ),
+                              Text(
+                                '${_delta.abs()} كوبون',
+                                style: TextStyle(
+                                  color: _delta > 0
+                                      ? Colors.greenAccent
+                                      : red300,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: (_items.isEmpty || !_changed || _saving)
+                              ? null
+                              : _save,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: brown300,
+                            foregroundColor: teal900,
+                            disabledBackgroundColor:
+                                teal700.withValues(alpha: 0.5),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Text(
+                                  'حفظ التعديل',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

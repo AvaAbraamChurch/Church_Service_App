@@ -112,23 +112,38 @@ class _TakeCompetitionScreenState extends State<TakeCompetitionScreen> {
       _isSubmitted = true;
     });
 
-    // Save score to user account
     final cubit = CompetitionsCubit.get(context);
-    await cubit.submitCompetitionResult(
-      userId: widget.userId,
-      competitionId: widget.competition.id!,
-      score: _totalScore,
-      totalQuestions: widget.competition.questions.length,
-      correctAnswers: _correctness.where((c) => c).length,
-    );
-
-    // Show success message
-    if (mounted) {
+    try {
+      final outcome = await cubit.submitCompetitionResult(
+        userId: widget.userId,
+        competitionId: widget.competition.id!,
+        score: _totalScore,
+        totalQuestions: widget.competition.questions.length,
+        correctAnswers: _correctness.where((c) => c).length,
+        competitionName: widget.competition.competitionName,
+      );
+      if (!mounted) return;
+      final message = outcome.alreadyCompleted
+          ? 'لقد أكملت هذه المسابقة من قبل — الكوبونات تُضاف مرة واحدة فقط'
+          : outcome.awardedPoints > 0
+              ? 'تم حفظ النتيجة وإضافة ${outcome.awardedPoints} كوبون إلى حسابك 🎉'
+              : 'تم حفظ النتيجة';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم حفظ النتيجة! لقد حصلت على $_totalScore نقطة'),
-          backgroundColor: Colors.green,
+          content: Text(message),
+          backgroundColor: outcome.alreadyCompleted ? Colors.orange : Colors.green,
           duration: const Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      debugPrint('❌ Competition submit failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'تعذّر حفظ النتيجة وإضافة الكوبونات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 4),
         ),
       );
     }
@@ -143,7 +158,7 @@ class _TakeCompetitionScreenState extends State<TakeCompetitionScreen> {
 
     return ThemedScaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70),
+        preferredSize: const Size.fromHeight(78),
         child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(

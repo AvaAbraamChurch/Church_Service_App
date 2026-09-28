@@ -48,6 +48,7 @@ class _SuperServantViewState extends State<SuperServantView> {
 
   // Filters
   String? selectedClass;
+  AttendanceStatus? selectedStatusFilter; // null = الكل
   List<String> availableClasses = [];
 
   // ─── Attendance type definitions ──────────────────────────────────────────
@@ -283,6 +284,17 @@ class _SuperServantViewState extends State<SuperServantView> {
                     ),
                   );
                 }
+              } on CouponWeeklyLimitException catch (e) {
+                if (mounted)
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'تم الوصول للحد الأسبوعي (${e.cap} نقطة) لهذا الطفل. المتبقي هذا الأسبوع: ${e.remaining}',
+                        style: const TextStyle(fontFamily: 'Alexandria'),
+                      ),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
               } catch (e) {
                 if (mounted)
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -320,6 +332,12 @@ class _SuperServantViewState extends State<SuperServantView> {
       List<UserModel> tmp = List.from(selectedGroupUsers);
       if (selectedClass != null && selectedClass != 'الكل')
         tmp = tmp.where((u) => u.userClass == selectedClass).toList();
+      if (selectedStatusFilter != null)
+        tmp = tmp
+            .where((u) =>
+                (attendanceMap[u.id] ?? AttendanceStatus.absent) ==
+                selectedStatusFilter)
+            .toList();
       if (query.isNotEmpty)
         tmp = tmp
             .where((u) => u.fullName.toLowerCase().contains(query))
@@ -544,6 +562,9 @@ class _SuperServantViewState extends State<SuperServantView> {
               title: '${typeDef.label} · $userLabel',
               gradient: typeDef.gradient,
               icon: typeDef.icon,
+              presentCount: attendanceMap.values
+                  .where((s) => s == AttendanceStatus.present)
+                  .length,
               filteredCount: filteredUsers.length,
               totalCount: selectedGroupUsers.length,
               searchEmpty: searchController.text.isEmpty,
@@ -581,8 +602,17 @@ class _SuperServantViewState extends State<SuperServantView> {
                   _filterUsers();
                 }),
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 8),
             ],
+
+            _StatusFilterRow(
+              selected: selectedStatusFilter,
+              onSelect: (s) => setState(() {
+                selectedStatusFilter = s;
+                _filterUsers();
+              }),
+            ),
+            const SizedBox(height: 12),
 
             // User list
             Flexible(
@@ -753,7 +783,7 @@ class _ListHeader extends StatelessWidget {
   final String title;
   final List<Color> gradient;
   final IconData icon;
-  final int filteredCount, totalCount;
+  final int filteredCount, totalCount, presentCount;
   final bool searchEmpty, keyboardVisible;
   final VoidCallback onBack;
   final VoidCallback onAddUser;
@@ -763,6 +793,7 @@ class _ListHeader extends StatelessWidget {
     required this.icon,
     required this.filteredCount,
     required this.totalCount,
+    required this.presentCount,
     required this.searchEmpty,
     required this.onBack,
     required this.onAddUser,
@@ -771,9 +802,6 @@ class _ListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final countText = searchEmpty
-        ? '$totalCount مستخدم'
-        : '$filteredCount من $totalCount';
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -820,6 +848,8 @@ class _ListHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -837,16 +867,55 @@ class _ListHeader extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(
-                  countText,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    fontFamily: 'Alexandria',
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check_circle_rounded,
+                        size: 14, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$presentCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        fontFamily: 'Alexandria',
+                      ),
+                    ),
+                    Text(
+                      ' / $totalCount',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                        fontFamily: 'Alexandria',
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (!searchEmpty) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$filteredCount نتيجة',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                      fontFamily: 'Alexandria',
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               GestureDetector(
                 onTap: onAddUser,
@@ -1059,210 +1128,201 @@ class _AttendanceCard extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          colors: [Colors.white, _statusColor.withValues(alpha: 0.05)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: _statusColor.withValues(alpha: 0.15),
-            blurRadius: 8,
+            color: _statusColor.withValues(alpha: 0.12),
+            blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            // User info row
-            Row(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _statusColor, width: 2),
-                  ),
-                  child: AvatarDisplayWidget(
-                    user: user,
-                    size: 52,
-                    showBorder: false,
-                    borderWidth: 0,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 6, color: _statusColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        user.fullName,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: teal900,
-                          fontFamily: 'Alexandria',
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border:
+                                  Border.all(color: _statusColor, width: 2),
+                            ),
+                            child: AvatarDisplayWidget(
+                              user: user,
+                              size: 48,
+                              showBorder: false,
+                              borderWidth: 0,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user.fullName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: teal900,
+                                    fontFamily: 'Alexandria',
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        _statusColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(_statusIcon,
+                                          size: 13, color: _statusColor),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _statusText,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _statusColor,
+                                          fontFamily: 'Alexandria',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _statusColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_statusIcon, size: 13, color: _statusColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              _statusText,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: _statusColor,
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatusBtn(
+                              label: 'حاضر',
+                              icon: Icons.check_circle,
+                              color: Colors.green,
+                              isSelected: status == AttendanceStatus.present,
+                              onTap: () =>
+                                  onStatusChanged(AttendanceStatus.present),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _StatusBtn(
+                              label: 'غائب',
+                              icon: Icons.cancel,
+                              color: Colors.red,
+                              isSelected: status == AttendanceStatus.absent,
+                              onTap: () =>
+                                  onStatusChanged(AttendanceStatus.absent),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _StatusBtn(
+                              label: 'متأخر',
+                              icon: Icons.access_time,
+                              color: Colors.orange,
+                              isSelected: status == AttendanceStatus.late,
+                              onTap: () =>
+                                  onStatusChanged(AttendanceStatus.late),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _StatusBtn(
+                              label: 'معتذر',
+                              icon: Icons.info,
+                              color: Colors.blue,
+                              isSelected: status == AttendanceStatus.excused,
+                              onTap: () =>
+                                  onStatusChanged(AttendanceStatus.excused),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(Icons.confirmation_num_rounded,
+                              size: 15, color: Color(0xFFF59E0B)),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$currentPoints',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFD97706),
                                 fontFamily: 'Alexandria',
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: onEditCoupons,
+                            icon: const Icon(Icons.edit_rounded, size: 16),
+                            label: const Text(
+                              'تعديل النقاط',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontFamily: 'Alexandria',
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFFD97706),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              minimumSize: const Size(0, 34),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            // Coupon points row
-            Row(
-              children: [
-                const Icon(
-                  Icons.confirmation_num_rounded,
-                  size: 16,
-                  color: Color(0xFFF59E0B),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'نقاط الكوبون:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey[600],
-                    fontFamily: 'Alexandria',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$currentPoints',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFD97706),
-                      fontFamily: 'Alexandria',
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                // History button
-                IconButton(
-                  onPressed: () => navigateTo(
-                    context,
-                    PointsHistoryScreen(
-                      childId: user.id,
-                      childName: user.fullName,
-                    ),
-                  ),
-                  icon: const Icon(Icons.history, size: 20),
-                  color: const Color(0xFFD97706),
-                  tooltip: 'سجل النقاط',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 36,
-                  ),
-                ),
-                // Edit button
-                IconButton(
-                  onPressed: onEditCoupons,
-                  icon: const Icon(Icons.edit_rounded, size: 20),
-                  color: const Color(0xFFD97706),
-                  tooltip: 'تعديل النقاط',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 36,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            // Status buttons
-            Row(
-              children: [
-                Expanded(
-                  child: _StatusBtn(
-                    label: 'حاضر',
-                    icon: Icons.check_circle,
-                    color: Colors.green,
-                    isSelected: status == AttendanceStatus.present,
-                    onTap: () => onStatusChanged(AttendanceStatus.present),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _StatusBtn(
-                    label: 'غائب',
-                    icon: Icons.cancel,
-                    color: Colors.red,
-                    isSelected: status == AttendanceStatus.absent,
-                    onTap: () => onStatusChanged(AttendanceStatus.absent),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _StatusBtn(
-                    label: 'متأخر',
-                    icon: Icons.access_time,
-                    color: Colors.orange,
-                    isSelected: status == AttendanceStatus.late,
-                    onTap: () => onStatusChanged(AttendanceStatus.late),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _StatusBtn(
-                    label: 'معتذر',
-                    icon: Icons.info,
-                    color: Colors.blue,
-                    isSelected: status == AttendanceStatus.excused,
-                    onTap: () => onStatusChanged(AttendanceStatus.excused),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── Status button ────────────────────────────────────────────────────────────
+// ─── Status button ───
 
 class _StatusBtn extends StatelessWidget {
   final String label;
@@ -1280,38 +1340,41 @@ class _StatusBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      child: Material(
-        color: isSelected ? color : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: isSelected ? color : color.withValues(alpha: 0.3),
-                width: 2,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                Icon(icon, color: isSelected ? Colors.white : color, size: 20),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.white : color,
-                    fontFamily: 'Alexandria',
-                  ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: isSelected ? color : color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.35),
+                      blurRadius: 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: isSelected ? Colors.white : color, size: 20),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? Colors.white : color,
+                  fontFamily: 'Alexandria',
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1319,7 +1382,7 @@ class _StatusBtn extends StatelessWidget {
   }
 }
 
-// ─── Search bar ───────────────────────────────────────────────────────────────
+// ─── Search bar ───
 
 class _SearchBar extends StatelessWidget {
   final TextEditingController controller;
@@ -1397,47 +1460,124 @@ class _FilterRow extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon, color: teal300, size: 16),
-          const SizedBox(width: 6),
-          Text(
-            '$label:',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-              fontFamily: 'Alexandria',
-            ),
-          ),
           const SizedBox(width: 8),
           Expanded(
             child: SizedBox(
-              height: 36,
+              height: 32,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: chips.map((c) {
                   final isSel = selected == c;
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(c),
-                      selected: isSel,
-                      onSelected: (_) => onSelect(c),
-                      backgroundColor: Colors.white,
-                      selectedColor: teal400,
-                      checkmarkColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: isSel ? Colors.white : teal900,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                        fontFamily: 'Alexandria',
+                    child: GestureDetector(
+                      onTap: () => onSelect(c),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSel ? teal500 : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isSel
+                                  ? teal500.withValues(alpha: 0.35)
+                                  : Colors.black.withValues(alpha: 0.08),
+                              blurRadius: isSel ? 8 : 5,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          c,
+                          style: TextStyle(
+                            color: isSel ? Colors.white : teal900,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            fontFamily: 'Alexandria',
+                          ),
+                        ),
                       ),
-                      side: BorderSide(
-                        color: isSel ? teal500 : Colors.grey[300]!,
-                        width: 1.5,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusFilterRow extends StatelessWidget {
+  final AttendanceStatus? selected;
+  final ValueChanged<AttendanceStatus?> onSelect;
+  const _StatusFilterRow({required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final options = <(AttendanceStatus?, String, Color, IconData)>[
+      (null, 'الكل', teal500, Icons.groups_rounded),
+      (AttendanceStatus.present, 'حاضر', Colors.green, Icons.check_circle),
+      (AttendanceStatus.absent, 'غائب', Colors.red, Icons.cancel),
+      (AttendanceStatus.late, 'متأخر', Colors.orange, Icons.access_time),
+      (AttendanceStatus.excused, 'معتذر', Colors.blue, Icons.info),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.filter_list_rounded, color: teal300, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: options.map((o) {
+                  final isSel = selected == o.$1;
+                  final color = o.$3;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: GestureDetector(
+                      onTap: () => onSelect(o.$1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSel ? color : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isSel
+                                  ? color.withValues(alpha: 0.35)
+                                  : Colors.black.withValues(alpha: 0.08),
+                              blurRadius: isSel ? 8 : 5,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(o.$4,
+                                size: 15, color: isSel ? Colors.white : color),
+                            const SizedBox(width: 5),
+                            Text(
+                              o.$2,
+                              style: TextStyle(
+                                color: isSel ? Colors.white : color,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                fontFamily: 'Alexandria',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                   );
                 }).toList(),

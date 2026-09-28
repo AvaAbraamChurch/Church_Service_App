@@ -82,7 +82,7 @@ class _AvatarDisplayWidgetState extends State<AvatarDisplayWidget> {
       } catch (e) {
         // If decoding fails, clear avatar and stop loading
         // ignore: avoid_print
-        print('Error loading avatar: $e');
+        debugPrint('Error loading avatar: $e');
         if (mounted) {
           setState(() {
             _avatarSvg = null;

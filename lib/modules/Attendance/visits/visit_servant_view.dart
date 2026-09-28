@@ -5,6 +5,7 @@ import 'package:church/core/models/attendance/visit_model.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/modules/Attendance/visits/visit_route_planner_view.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/visit_enum.dart';
@@ -325,12 +326,31 @@ class _VisitServantViewState extends State<VisitServantView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (BuildContext context) => widget.attendanceCubit,
+    return BlocProvider.value(
+      value: widget.attendanceCubit,
       child: BlocConsumer<AttendanceCubit, AttendanceState>(
         builder: (BuildContext context, state) {
           return ThemedScaffold(
-            appBar: AppBar(title: const Text('الإفتقادات'), centerTitle: true),
+            appBar: AppBar(
+              title: const Text('الإفتقادات'),
+              centerTitle: true,
+              actions: [
+                IconButton(
+                  tooltip: 'خطة الافتقاد',
+                  icon: const Icon(Icons.route),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VisitRoutePlannerView(
+                          children: children,
+                          currentUser: widget.currentUser,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
             body: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

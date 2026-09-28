@@ -1,5 +1,6 @@
 // lib/core/services/notification_service.dart
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -170,7 +171,7 @@ class NotificationService {
         'isRead': true,
       });
     } catch (e) {
-      print('❌ Error marking notification as read: $e');
+      debugPrint('❌ Error marking notification as read: $e');
       rethrow;
     }
   }
@@ -193,7 +194,7 @@ class NotificationService {
       }
       await batch.commit();
     } catch (e) {
-      print('❌ Error marking all notifications as read: $e');
+      debugPrint('❌ Error marking all notifications as read: $e');
       rethrow;
     }
   }
@@ -203,7 +204,7 @@ class NotificationService {
     try {
       await _notificationsCollection.doc(notificationId).delete();
     } catch (e) {
-      print('❌ Error deleting notification: $e');
+      debugPrint('❌ Error deleting notification: $e');
       rethrow;
     }
   }
@@ -242,7 +243,7 @@ class NotificationService {
       }
       await batch.commit();
     } catch (e) {
-      print('❌ Error clearing notifications: $e');
+      debugPrint('❌ Error clearing notifications: $e');
       rethrow;
     }
   }
@@ -252,6 +253,13 @@ class NotificationService {
   Future<void> saveNotificationFromRemoteMessage(RemoteMessage message) async {
     final userId = _auth.currentUser?.uid;
     if (userId == null) return;
+
+    // Pushes sent by the app's own senders already have an inbox document;
+    // saving them again would show every message twice.
+    if (message.data['inboxSaved'] == 'true' ||
+        (message.data['notificationId']?.toString().isNotEmpty ?? false)) {
+      return;
+    }
 
     try {
       await _notificationsCollection.add({
@@ -267,7 +275,7 @@ class NotificationService {
         'source': 'fcm', // Mark as received via FCM
       });
     } catch (e) {
-      print('❌ Error saving FCM notification to Firestore: $e');
+      debugPrint('❌ Error saving FCM notification to Firestore: $e');
       rethrow;
     }
   }
@@ -292,8 +300,8 @@ class NotificationService {
   /// );
   ///
   /// if (result.success) {
-  ///   print('✅ Notification created: ${result.notificationId}');
-  ///   print('📱 Push sent to ${result.pushSent} devices');
+  ///   debugPrint('✅ Notification created: ${result.notificationId}');
+  ///   debugPrint('📱 Push sent to ${result.pushSent} devices');
   /// }
   /// ```
   Future<NotificationResult> createNotificationViaEdge({
@@ -321,7 +329,7 @@ class NotificationService {
     }
 
     try {
-      print('🔔 Sending notification via Edge Function: "$title"');
+      debugPrint('🔔 Sending notification via Edge Function: "$title"');
 
       final input = NotificationInput(
         title: title,
@@ -345,7 +353,7 @@ class NotificationService {
         body: jsonEncode(input.toJson()),
       ).timeout(const Duration(seconds: 30));
 
-      print('📡 Edge Function response: ${response.statusCode}');
+      debugPrint('📡 Edge Function response: ${response.statusCode}');
 
       // Handle HTTP errors
       if (response.statusCode == 401) {
@@ -378,18 +386,18 @@ class NotificationService {
       }
 
       final result = NotificationResult.fromJson(responseData);
-      print('✅ Notification created: ${result.notificationId}, push sent: ${result.pushSent}');
+      debugPrint('✅ Notification created: ${result.notificationId}, push sent: ${result.pushSent}');
 
       return result;
 
     } on http.ClientException catch (e) {
-      print('❌ Network error: $e');
+      debugPrint('❌ Network error: $e');
       throw Exception('Network error: Check connection and function URL');
     } on TimeoutException catch (e) {
-      print('❌ Timeout: $e');
+      debugPrint('❌ Timeout: $e');
       throw Exception('Request timed out after 30 seconds');
     } catch (e) {
-      print('❌ Unexpected error in createNotificationViaEdge: $e');
+      debugPrint('❌ Unexpected error in createNotificationViaEdge: $e');
       rethrow;
     }
   }
@@ -460,13 +468,13 @@ class NotificationService {
       return reachableCodes.contains(response.statusCode);
 
     } on TimeoutException {
-      print('⏱️ Edge Function health check timed out');
+      debugPrint('⏱️ Edge Function health check timed out');
       return false;
     } on http.ClientException catch (e) {
-      print('🌐 Network error checking Edge Function: $e');
+      debugPrint('🌐 Network error checking Edge Function: $e');
       return false;
     } catch (e) {
-      print('❓ Unexpected error in health check: $e');
+      debugPrint('❓ Unexpected error in health check: $e');
       return false;
     }
   }
@@ -505,7 +513,7 @@ class NotificationService {
         payload: payload,
       );
     } catch (e) {
-      print('❌ Error showing local notification: $e');
+      debugPrint('❌ Error showing local notification: $e');
       rethrow;
     }
   }
@@ -538,10 +546,10 @@ class NotificationService {
   /// Log configuration status (debug only)
   void logConfig({bool verbose = false}) {
     if (verbose) {
-      print('🔔 NotificationService Config:');
-      print('   Edge Function URL: $_edgeFunctionUrl');
-      print('   ADMIN_API_KEY set: ${_adminApiKey.isNotEmpty}');
-      print('   Current user: ${_currentUserId ?? "none"}');
+      debugPrint('🔔 NotificationService Config:');
+      debugPrint('   Edge Function URL: $_edgeFunctionUrl');
+      debugPrint('   ADMIN_API_KEY set: ${_adminApiKey.isNotEmpty}');
+      debugPrint('   Current user: ${_currentUserId ?? "none"}');
     }
   }
 }

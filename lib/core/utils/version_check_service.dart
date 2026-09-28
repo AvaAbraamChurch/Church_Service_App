@@ -28,7 +28,7 @@ class VersionCheckService {
 
       return _compareVersions(currentVersion, latestVersion) >= 0;
     } catch (e) {
-      print('Error checking version: $e');
+      debugPrint('Error checking version: $e');
       return true; // Assume latest if error occurs
     }
   }
@@ -56,11 +56,11 @@ class VersionCheckService {
 
         return tagName;
       } else {
-        print('Failed to fetch latest version: ${response.statusCode}');
+        debugPrint('Failed to fetch latest version: ${response.statusCode}');
         return null;
       }
     } catch (e) {
-      print('Error fetching latest version: $e');
+      debugPrint('Error fetching latest version: $e');
       return null;
     }
   }
@@ -149,7 +149,7 @@ class VersionCheckService {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('A new version of PharmaNow is available!'),
+                  Text('A new version of \${packageInfo.appName} is available!'),
                   const SizedBox(height: 8),
                   Text('Current version: $currentVersion'),
                   Text('Latest version: $latestVersion'),
@@ -163,7 +163,7 @@ class VersionCheckService {
                 TextButton(
                   onPressed: () async {
                     await skipVersion(latestVersion);
-                    Navigator.of(context).pop();
+                    if (context.mounted) Navigator.of(context).pop();
                   },
                   child: const Text('Skip This Version'),
                 ),
@@ -186,7 +186,7 @@ class VersionCheckService {
         );
       }
     } catch (e) {
-      print('Error showing update dialog: $e');
+      debugPrint('Error showing update dialog: $e');
     }
   }
 
@@ -199,10 +199,10 @@ class VersionCheckService {
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
-        print('Could not launch $url');
+        debugPrint('Could not launch $url');
       }
     } catch (e) {
-      print('Error opening GitHub releases: $e');
+      debugPrint('Error opening GitHub releases: $e');
     }
   }
 

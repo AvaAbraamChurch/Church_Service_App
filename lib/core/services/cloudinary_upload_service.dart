@@ -12,6 +12,9 @@ class CloudinaryUploadService {
   static const Duration _uploadTimeout = Duration(seconds: 30);
   // PDFs can take longer to upload than a compressed image.
   static const Duration _pdfUploadTimeout = Duration(seconds: 60);
+  // Audio/video hymn files are larger and slower to upload than images/PDFs.
+  static const int _maxMediaSizeInBytes = 100 * 1024 * 1024;
+  static const Duration _mediaUploadTimeout = Duration(minutes: 5);
 
   final ImagePicker _picker;
   final http.Client _httpClient;
@@ -230,6 +233,76 @@ class CloudinaryUploadService {
     final response = await _httpClient
         .send(request)
         .timeout(_pdfUploadTimeout);
+    final responseBody = await response.stream.bytesToString();
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final errorMessage = _extractErrorMessage(responseBody);
+      throw Exception('Cloudinary upload failed: $errorMessage');
+    }
+
+    final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
+    final secureUrl = decoded['secure_url'] as String?;
+    if (secureUrl == null || secureUrl.isEmpty) {
+      throw Exception('Cloudinary did not return a secure_url.');
+    }
+
+    return secureUrl;
+  }
+
+  /// Upload a hymn's audio or video file.
+  ///
+  /// Cloudinary serves both audio and video from the `video/upload` endpoint
+  /// (audio is a video resource with no visual track), so a single method
+  /// covers both. Returns the secure URL to store on the hymn.
+  Future<String> uploadHymnMedia(File file) async {
+    final name = file.path.split(Platform.pathSeparator).last;
+    return _uploadVideoBytes(
+      bytes: await file.readAsBytes(),
+      filename: name.isEmpty ? 'hymn_media' : name,
+      folder: '$_baseFolder/hymns',
+    );
+  }
+
+  /// Uploads an audio/video file via Cloudinary's `video/upload` endpoint,
+  /// with a larger size limit and longer timeout than images or PDFs.
+  Future<String> _uploadVideoBytes({
+    required List<int> bytes,
+    required String filename,
+    required String folder,
+    String? publicId,
+  }) async {
+    if (!isConfigured) {
+      throw Exception(
+        'Cloudinary is not configured. '
+        'Pass CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET via --dart-define.',
+      );
+    }
+
+    if (bytes.length > _maxMediaSizeInBytes) {
+      throw Exception('Media file must be 100 MB or smaller.');
+    }
+
+    final uri = Uri.parse(
+      'https://api.cloudinary.com/v1_1/$_cloudName/video/upload',
+    );
+
+    final request = http.MultipartRequest('POST', uri)
+      ..fields['upload_preset'] = _uploadPreset
+      ..fields['folder'] = folder
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename.isEmpty ? 'hymn_media' : filename,
+        ),
+      );
+
+    if (publicId != null && publicId.isNotEmpty) {
+      request.fields['public_id'] = publicId;
+    }
+
+    final response =
+        await _httpClient.send(request).timeout(_mediaUploadTimeout);
     final responseBody = await response.stream.bytesToString();
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

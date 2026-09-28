@@ -3,6 +3,7 @@ import 'package:church/core/blocs/auth/auth_states.dart';
 import 'package:church/modules/ProfileCompletion/profile_completion_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/strings.dart';
@@ -28,6 +29,70 @@ class _LoginScreenState extends State<LoginScreen>
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
   bool _isPasswordVisible = false;
+
+  // Admin contact used for password-reset requests (matches Support screen).
+  static const String _adminPhone = '01270464705';
+  static const String _adminEmail = 'andrewmichel2002@gmail.com';
+
+  Future<void> _launchUri(Uri uri) async {
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      // Silently ignore launch failures; the info is still shown in the dialog.
+    }
+  }
+
+  void _showForgotPasswordDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text(
+            'إعادة تعيين كلمة المرور',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'لإعادة تعيين كلمة المرور، يرجى التواصل مع مسؤول التطبيق عبر إحدى الوسائل التالية:',
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.chat_rounded, color: AppColors.accent),
+                title: const Text('واتساب'),
+                subtitle: const Text(_adminPhone),
+                onTap: () =>
+                    _launchUri(Uri.parse('https://wa.me/2$_adminPhone')),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.email_rounded, color: AppColors.accent),
+                title: const Text('البريد الإلكتروني'),
+                subtitle: const Text(_adminEmail),
+                onTap: () => _launchUri(
+                  Uri.parse(
+                    'mailto:$_adminEmail?subject=${Uri.encodeComponent('طلب إعادة تعيين كلمة المرور')}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -61,6 +126,18 @@ class _LoginScreenState extends State<LoginScreen>
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
+  }
+
+  /// Validate the form and sign in. Shared by the button tap and the
+  /// keyboard's submit action (Enter / Done), so pressing Enter logs in.
+  void _attemptLogin(AuthCubit cubit) {
+    if (_formKey.currentState!.validate()) {
+      HapticFeedback.mediumImpact();
+      cubit.logIn(
+        emailController.text.trim(),
+        passwordController.text,
+      );
+    }
   }
 
   @override
@@ -171,6 +248,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 prefixIcon: Icons.email_outlined,
                                 fillColor: Colors.white.withValues(alpha: 0.15),
                                 keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
                                 validator: (value) {
                                   if (value == null || value.isEmpty) {
                                     return pleaseEnterYourEmail;
@@ -203,6 +281,8 @@ class _LoginScreenState extends State<LoginScreen>
                                     _isPasswordVisible = !_isPasswordVisible;
                                   });
                                 },
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _attemptLogin(cubit),
                                 validator: (value) {
                                   if (value == null || value.isEmpty) {
                                     return pleaseEnterYourPassword;
@@ -224,9 +304,7 @@ class _LoginScreenState extends State<LoginScreen>
                             child: Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
-                                onPressed: () {
-                                  // TODO: Implement forgot password
-                                },
+                                onPressed: _showForgotPasswordDialog,
                                 style: TextButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -236,7 +314,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 child: Text(
                                   forgotPassword,
                                   style: TextStyle(
-                                    color: teal100,
+                                    color: AppColors.accent,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -270,16 +348,7 @@ class _LoginScreenState extends State<LoginScreen>
                                   ],
                                 ),
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    if (_formKey.currentState!.validate()) {
-                                      // Add haptic feedback
-                                      HapticFeedback.mediumImpact();
-                                      cubit.logIn(
-                                        emailController.text.trim(),
-                                        passwordController.text,
-                                      );
-                                    }
-                                  },
+                                  onPressed: () => _attemptLogin(cubit),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
@@ -374,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     Text(
                                       registerNow,
                                       style: TextStyle(
-                                        color: teal100,
+                                        color: AppColors.accent,
                                         fontSize: 15,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -579,6 +648,8 @@ class _LoginScreenState extends State<LoginScreen>
     bool isPasswordVisible = false,
     VoidCallback? onTogglePasswordVisibility,
     TextInputType keyboardType = TextInputType.text,
+    TextInputAction? textInputAction,
+    ValueChanged<String>? onSubmitted,
     String? Function(String?)? validator,
   }) {
     return Directionality(
@@ -598,6 +669,8 @@ class _LoginScreenState extends State<LoginScreen>
           controller: controller,
           obscureText: isPassword && !isPasswordVisible,
           keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          onFieldSubmitted: onSubmitted,
           validator: validator,
           style: const TextStyle(color: Colors.white, fontSize: 16),
           decoration: InputDecoration(

@@ -92,7 +92,7 @@ class _CartScreenState extends State<CartScreen>
         }
       }
     } catch (e) {
-      print('Error loading user info: $e');
+      debugPrint('Error loading user info: $e');
     }
   }
 
@@ -261,33 +261,44 @@ class _CartScreenState extends State<CartScreen>
         },
       );
 
-      // Save order to Firestore
+      // Save order to Firestore. This is the POINT OF NO RETURN: once the
+      // order exists we never reset the guard in a way that would let the
+      // child resubmit the same cart and create a duplicate.
       final orderId = await _orderRepo.createOrder(order);
 
-      // Deduct points from child user (order total = points to deduct)
-      if (_isChild) {
-        await _pointsService.deductPoints(
-          user.uid,
-          total.ceil(),
-          orderId: orderId,
-        );
+      // Post-order side effects. If any of these hiccup (e.g. a flaky
+      // network), the order already exists — so we log it and still finish
+      // successfully rather than surfacing a failure that invites a re-tap
+      // and a duplicate order.
+      try {
+        if (_isChild) {
+          await _pointsService.deductPoints(
+            user.uid,
+            total.ceil(),
+            orderId: orderId,
+          );
+        }
+        for (var cartItem in cart.getCartItems()) {
+          await _storeRepo.decreaseStock(
+            cartItem.product.id,
+            cartItem.quantity,
+          );
+        }
+      } catch (e) {
+        debugPrint('Post-order step failed for order $orderId: $e');
       }
 
-      // Decrease stock for each product
-      for (var cartItem in cart.getCartItems()) {
-        await _storeRepo.decreaseStock(cartItem.product.id, cartItem.quantity);
-      }
-
-      setProcessing(false);
-
-      // Clear cart
+      // Clear the cart so the same items can't be submitted again.
       cart.clear();
 
-      // Show success only if the widget is still mounted
       if (!mounted) return;
       Navigator.pop(context); // Close checkout sheet
+      // Order is done; release the guard so future (new) orders work.
+      if (mounted) setState(() => _isProcessingOrder = false);
       _showSuccessDialog(orderId);
     } catch (e) {
+      // Failure occurred BEFORE the order was created — safe to let the
+      // child try again.
       setProcessing(false);
       _showSnackBar('فشل في إنشاء الطلب: ${e.toString()}');
     }

@@ -287,6 +287,27 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
     );
   }
 
+  /// Label for the account: display name, else email, else a placeholder.
+  String _nameOf(Map<String, dynamic> account) {
+    for (final key in ['displayName', 'email']) {
+      final v = account[key];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return 'حساب بدون اسم';
+  }
+
+  /// First letter for the avatar: display name, else email, else "?".
+  /// Saved accounts can have an empty or missing name, so never assume one.
+  String _initialOf(Map<String, dynamic> account) {
+    for (final key in ['displayName', 'email']) {
+      final v = account[key];
+      if (v is String && v.trim().isNotEmpty) {
+        return v.trim().characters.first.toUpperCase();
+      }
+    }
+    return '?';
+  }
+
   Widget _buildAccountsList() {
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -339,9 +360,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                               : null,
                           child: account['photoUrl'] == null
                               ? Text(
-                                  (account['displayName'] as String)
-                                      .substring(0, 1)
-                                      .toUpperCase(),
+                                  _initialOf(account),
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.bold,
@@ -383,7 +402,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  account['displayName'] ?? 'Unknown',
+                                  _nameOf(account),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,

@@ -30,9 +30,9 @@ class LinkUtils {
     } catch (e, st) {
       // Log link launch errors for diagnostics
       // ignore: avoid_print
-      print('launchURL error for $url: $e');
+      debugPrint('launchURL error for $url: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st as String?);
     }
   }
 

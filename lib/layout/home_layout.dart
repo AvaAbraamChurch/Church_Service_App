@@ -5,7 +5,6 @@ import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Club/club_screen.dart';
 import 'package:circle_nav_bar/circle_nav_bar.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../core/styles/colors.dart';
 import '../modules/Chat/conversations_list_screen.dart';
@@ -14,6 +13,8 @@ import '../modules/Notifications/notifications_screen.dart';
 import '../modules/Profile/profile_screen.dart';
 import '../modules/Attendance/attendance_screen.dart';
 import 'package:church/core/repositories/messages_repository.dart';
+import 'package:church/core/services/app_settings_service.dart';
+import 'dart:async';
 
 class HomeLayout extends StatefulWidget {
   final String userId;
@@ -119,11 +120,31 @@ class _HomeLayoutState extends State<HomeLayout>
 
   late Future<UserModel> _currentUserFuture;
 
+  final AppSettingsService _appSettings = AppSettingsService();
+  bool _clubEnabled = true;
+  StreamSubscription<bool>? _clubSub;
+
   @override
   void initState() {
     super.initState();
     pageController = PageController(initialPage: _tabIndex);
     _currentUserFuture = UsersRepository().getUserById(widget.userId);
+    _clubSub = _appSettings.clubEnabledStream().listen((enabled) {
+      if (!mounted) return;
+      setState(() => _clubEnabled = enabled);
+      // If the club tab was closed while the user was viewing it, go home.
+      if (!enabled && _tabIndex == 5) {
+        _tabIndex = 2;
+        if (pageController.hasClients) pageController.jumpToPage(2);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clubSub?.cancel();
+    pageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -133,6 +154,9 @@ class _HomeLayoutState extends State<HomeLayout>
     // Stream for unread messages count for this user
     final Stream<int> unreadStream = messagesRepo.getUnreadMessageCount(
         widget.userId);
+
+    // Club tab shows only for boys AND only while an admin keeps it open.
+    final bool showClub = widget.gender == Gender.male && _clubEnabled;
 
     // Icon builders that depend on current unread count
     List<Widget> buildActiveIcons(int unreadCount) =>
@@ -159,7 +183,7 @@ class _HomeLayoutState extends State<HomeLayout>
           const Icon(Icons.home, color: Colors.white),
           const Icon(Icons.list, color: Colors.white),
           const Icon(Icons.notifications, color: Colors.white),
-          if (widget.gender == Gender.male) ...[
+          if (showClub) ...[
             const Icon(Icons.sports_esports, color: Colors.white),
           ]
         ];
@@ -181,7 +205,7 @@ class _HomeLayoutState extends State<HomeLayout>
           const Icon(Icons.home, color: teal900),
           const Icon(Icons.list, color: teal900),
           const Icon(Icons.notifications, color: teal900),
-          if (widget.gender == Gender.male) ...[
+          if (showClub) ...[
             const Icon(Icons.sports_esports, color: teal900),
           ]
         ];
@@ -207,7 +231,7 @@ class _HomeLayoutState extends State<HomeLayout>
                     .height * 0.06,
                 shadowColor: Colors.black54,
                 circleColor: teal500,
-                activeIndex: tabIndex,
+                activeIndex: tabIndex < (showClub ? 6 : 5) ? tabIndex : 2,
                 activeIcons: buildActiveIcons(unread),
                 inactiveIcons: buildInactiveIcons(unread),
                 onTap: (index) {
@@ -242,7 +266,8 @@ class _HomeLayoutState extends State<HomeLayout>
             gender: widget.gender,
           ),
           NotificationsScreen(),
-          FutureBuilder<UserModel>(
+          if (showClub)
+            FutureBuilder<UserModel>(
             future: _currentUserFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {

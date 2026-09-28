@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/blocs/auth/auth_cubit.dart';
 import '../../../core/constants/strings.dart';
 import '../../../core/styles/colors.dart';
+import '../../../core/styles/app_dimens.dart';
 import '../../../core/styles/themeScaffold.dart';
 import '../../../shared/widgets.dart';
 import '../../../core/utils/gender_enum.dart';
@@ -51,6 +52,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Paging
   final PageController _pageController = PageController();
   int _currentPage = 0;
+
+  // Shared field radius so every field / dropdown / button agrees.
+  static final BorderRadius _fieldRadius =
+      BorderRadius.circular(AppRadius.md);
 
   @override
   void dispose() {
@@ -336,21 +341,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
           return ThemedScaffold(
             body: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xxl,
+                  vertical: AppSpacing.lg,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 20),
-                    // Header with gradient
+                    const SizedBox(height: AppSpacing.xl),
+                    // Header
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [teal500.withValues(alpha: 0.2), teal700.withValues(alpha: 0.1)],
+                          colors: [
+                            teal500.withValues(alpha: 0.22),
+                            teal700.withValues(alpha: 0.10),
+                          ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: AppRadius.card,
+                        border: Border.all(
+                          color: AppColors.accent.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,28 +373,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             register,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 32,
+                              fontSize: 30,
                               fontWeight: FontWeight.bold,
                               fontFamily: 'Alexandria',
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             'املأ البيانات لإنشاء حسابك',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 16,
+                              fontSize: 15,
                               fontFamily: 'Alexandria',
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xxl),
 
-                    // Modern Step indicator
+                    // Step indicator
                     _buildStepIndicator(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xxl),
 
                     // Form with horizontal paging
                     Expanded(
@@ -398,7 +412,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Navigation buttons
                     Row(
@@ -419,7 +433,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 side: const BorderSide(color: Colors.white, width: 2),
                                 padding: const EdgeInsets.symmetric(vertical: 16),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: _fieldRadius,
                                 ),
                                 textStyle: const TextStyle(
                                   fontSize: 16,
@@ -429,51 +443,64 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                           ),
-                        if (_currentPage > 0) const SizedBox(width: 12),
+                        if (_currentPage > 0)
+                          const SizedBox(width: AppSpacing.md),
                         Expanded(
                           flex: _currentPage > 0 ? 2 : 1,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              if (_currentPage < 2) {
-                                _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                );
-                              } else {
-                                _onSave(cubit);
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: teal100,
-                              foregroundColor: teal900,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [teal300, teal500],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
                               ),
-                              textStyle: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Alexandria',
-                              ),
+                              borderRadius: AppRadius.card,
+                              boxShadow: AppElevation.glow(teal500),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(_currentPage < 2 ? next : save),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  _currentPage < 2 ? Icons.arrow_forward_rounded : Icons.check_rounded,
-                                  size: 24,
+                            child: ElevatedButton(
+                              onPressed: () {
+                                if (_currentPage < 2) {
+                                  _pageController.nextPage(
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeInOut,
+                                  );
+                                } else {
+                                  _onSave(cubit);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.card,
                                 ),
-                              ],
+                                textStyle: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Alexandria',
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(_currentPage < 2 ? next : save),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Icon(
+                                    _currentPage < 2 ? Icons.arrow_forward_rounded : Icons.check_rounded,
+                                    size: 24,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Login redirect
                     Center(
@@ -487,8 +514,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         child: Text(
                           alreadyHaveAccount,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.accent,
                             fontSize: 14,
+                            fontWeight: FontWeight.w600,
                             fontFamily: 'Alexandria',
                           ),
                         ),
@@ -598,7 +626,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Modern step indicator with circles
+  // Step indicator — the progress moment carries the gold accent.
   Widget _buildStepIndicator() {
     return Row(
       children: List.generate(3, (index) {
@@ -613,15 +641,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   height: 4,
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? teal300
+                        ? AppColors.accent
                         : isActive
-                            ? teal500.withValues(alpha: 0.3)
+                            ? AppColors.accent.withValues(alpha: 0.35)
                             : Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Container(
                 width: 40,
                 height: 40,
@@ -629,7 +657,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   shape: BoxShape.circle,
                   gradient: isActive
                       ? const LinearGradient(
-                          colors: [teal500, teal700],
+                          colors: [AppColors.accent, AppColors.accentDark],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
@@ -638,7 +666,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: teal500.withValues(alpha: 0.4),
+                            color: AppColors.accent.withValues(alpha: 0.4),
                             blurRadius: 8,
                             spreadRadius: 2,
                           ),
@@ -659,7 +687,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                 ),
               ),
-              if (index < 2) const SizedBox(width: 8),
+              if (index < 2) const SizedBox(width: AppSpacing.sm),
             ],
           ),
         );
@@ -674,25 +702,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'المعلومات الشخصية',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'أدخل بياناتك الشخصية الأساسية',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 14,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 24),
+          _pageTitle('المعلومات الشخصية', 'أدخل بياناتك الشخصية الأساسية'),
+          const SizedBox(height: AppSpacing.xxl),
 
           // Profile Image Selection
           Center(
@@ -706,11 +717,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   gradient: _selectedImage != null
                       ? null
                       : LinearGradient(
-                          colors: [teal500.withValues(alpha: 0.3), teal700.withValues(alpha: 0.2)],
+                          colors: [
+                            teal500.withValues(alpha: 0.3),
+                            teal700.withValues(alpha: 0.2),
+                          ],
                         ),
                   border: Border.all(
-                    color: teal300,
-                    width: 4,
+                    color: AppColors.accent,
+                    width: 3,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -734,10 +748,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         children: [
                           Icon(
                             Icons.add_a_photo_rounded,
-                            size: 48,
+                            size: 44,
                             color: Colors.white.withValues(alpha: 0.9),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             selectImage,
                             style: TextStyle(
@@ -748,7 +762,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             '(اختياري)',
                             style: TextStyle(
@@ -763,7 +777,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Center(
             child: Text(
               'الحد الأقصى 2 ميجابايت',
@@ -774,52 +788,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpacing.xxxl),
 
           _buildModernTextField(
             controller: _fullNameController,
             label: fullName,
             icon: Icons.person_rounded,
             validator: _requiredValidator,
-            gradient: const LinearGradient(
-              colors: [brown300, Color(0xFFCDA86C)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           _buildModernTextField(
             controller: _usernameController,
             label: username,
             icon: Icons.account_circle_rounded,
             validator: _requiredValidator,
-            gradient: const LinearGradient(
-              colors: [sage100, sage500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           _buildModernGenderDropdown(),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           _buildModernTextField(
             controller: _addressController,
             label: address,
             icon: Icons.location_on_rounded,
             validator: _requiredValidator,
-            gradient: const LinearGradient(
-              colors: [tawny, Color(0xFFD0A377)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           _buildBirthdayField(),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );
@@ -832,25 +831,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'معلومات الحساب',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'أدخل بيانات تسجيل الدخول الخاصة بك',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 14,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 32),
+          _pageTitle('معلومات الحساب', 'أدخل بيانات تسجيل الدخول الخاصة بك'),
+          const SizedBox(height: AppSpacing.xxxl),
 
           _buildModernTextField(
             controller: _emailController,
@@ -858,13 +840,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             icon: Icons.email_rounded,
             keyboardType: TextInputType.emailAddress,
             validator: _emailValidator,
-            gradient: const LinearGradient(
-              colors: [brown300, Color(0xFFCDA86C)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           _buildModernTextField(
             controller: _phoneController,
@@ -872,13 +849,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             icon: Icons.phone_rounded,
             keyboardType: TextInputType.phone,
             validator: _phoneValidator,
-            gradient: const LinearGradient(
-              colors: [sage100, sage500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );
@@ -891,33 +863,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'معلومات الكنيسة',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'أدخل معلومات خدمتك في الكنيسة',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 14,
-              fontFamily: 'Alexandria',
-            ),
-          ),
-          const SizedBox(height: 32),
+          _pageTitle('معلومات الكنيسة', 'أدخل معلومات خدمتك في الكنيسة'),
+          const SizedBox(height: AppSpacing.xxxl),
 
           _buildModernUserTypeDropdown(),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
           // Service Type Dropdown
           _buildServiceTypeDropdown(),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
 
           // Classes Dropdown from Database
           StreamBuilder<List<Model>>(
@@ -925,22 +880,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [brown300, Color(0xFFCDA86C)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: _fieldRadius,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.15),
                     ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        spreadRadius: 0,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: Row(
                     children: [
@@ -949,10 +895,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: teal100,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       const Text(
                         'جاري تحميل الأسر...',
                         style: TextStyle(
@@ -968,24 +914,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               if (snapshot.hasError) {
                 return Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   decoration: BoxDecoration(
                     color: red500.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: _fieldRadius,
                     border: Border.all(color: red500, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: red500.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                        spreadRadius: 0,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.error_outline, color: red500, size: 24),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       const Expanded(
                         child: Text(
                           'خطأ في تحميل الأسر',
@@ -1005,24 +943,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               if (classes.isEmpty) {
                 return Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   decoration: BoxDecoration(
                     color: Colors.orange.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: _fieldRadius,
                     border: Border.all(color: Colors.orange, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.orange.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                        spreadRadius: 0,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.warning_rounded, color: Colors.orange, size: 24),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       const Expanded(
                         child: Text(
                           'لا توجد أسر متاحة حالياً',
@@ -1038,102 +968,66 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 );
               }
 
-              return Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [brown300, Color(0xFFCDA86C)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      spreadRadius: 0,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+              return DropdownButtonFormField<Model>(
+                value: _selectedClass,
+                decoration: _fieldInputDecoration(
+                  label: selectClassroom,
+                  icon: Icons.group_rounded,
+                  asHint: true,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: DropdownButtonFormField<Model>(
-                    value: _selectedClass,
-                    decoration: InputDecoration(
-                      hintText: selectClassroom,
-                      hintStyle: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
+                dropdownColor: AppColors.primaryDeep,
+                borderRadius: _fieldRadius,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontFamily: 'Alexandria',
+                ),
+                icon: const Icon(Icons.arrow_drop_down_rounded,
+                    color: Colors.white, size: 28),
+                items: classes.map((classItem) {
+                  return DropdownMenuItem<Model>(
+                    value: classItem,
+                    child: Text(
+                      classItem.name ?? '',
+                      style: const TextStyle(
                         fontFamily: 'Alexandria',
-                        fontSize: 14,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.group_rounded,
                         color: Colors.white,
-                        size: 20,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 18,
                       ),
                     ),
-                    dropdownColor: brown300,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontFamily: 'Alexandria',
-                    ),
-                    icon: const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 28),
-                    items: classes.map((classItem) {
-                      return DropdownMenuItem<Model>(
-                        value: classItem,
-                        child: Text(
-                          classItem.name ?? '',
-                          style: const TextStyle(
-                            fontFamily: 'Alexandria',
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (Model? value) {
-                      setState(() => _selectedClass = value);
-                    },
-                    validator: (value) {
-                      if (value == null) {
-                        return 'الرجاء اختيار الأسرة';
-                      }
-                      return null;
-                    },
-                  ),
-                ),
+                  );
+                }).toList(),
+                onChanged: (Model? value) {
+                  setState(() => _selectedClass = value);
+                },
+                validator: (value) {
+                  if (value == null) {
+                    return 'الرجاء اختيار الأسرة';
+                  }
+                  return null;
+                },
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
 
           // Info card
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  teal500.withValues(alpha: 0.2),
-                  teal700.withValues(alpha: 0.1),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(16),
+              color: AppColors.accent.withValues(alpha: 0.12),
+              borderRadius: _fieldRadius,
               border: Border.all(
-                color: teal300.withValues(alpha: 0.3),
+                color: AppColors.accent.withValues(alpha: 0.35),
               ),
             ),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.info_rounded,
-                  color: teal300,
+                  color: AppColors.accent,
                   size: 24,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     'تأكد من اختيار الأسرة الصحيحة التي تنتمي إليها',
@@ -1152,178 +1046,201 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Modern text field with gradient background and shadow
+  // Section title shared across the three pages.
+  Widget _pageTitle(String title, String subtitle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 24,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Alexandria',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.md),
+          child: Text(
+            subtitle,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.8),
+              fontSize: 14,
+              fontFamily: 'Alexandria',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // One InputDecoration for every field and dropdown — the glass treatment.
+  InputDecoration _fieldInputDecoration({
+    required String label,
+    IconData? icon,
+    bool asHint = false,
+  }) {
+    return InputDecoration(
+      filled: true,
+      fillColor: Colors.white.withValues(alpha: 0.10),
+      labelText: asHint ? null : label,
+      hintText: asHint ? label : null,
+      labelStyle: TextStyle(
+        color: Colors.white.withValues(alpha: 0.85),
+        fontFamily: 'Alexandria',
+        fontSize: 15,
+      ),
+      hintStyle: TextStyle(
+        color: Colors.white.withValues(alpha: 0.7),
+        fontFamily: 'Alexandria',
+        fontSize: 15,
+      ),
+      floatingLabelStyle: const TextStyle(
+        color: Colors.white,
+        fontFamily: 'Alexandria',
+        fontWeight: FontWeight.bold,
+      ),
+      prefixIcon: icon != null ? Icon(icon, color: teal100, size: 22) : null,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: 18,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: const BorderSide(color: teal400, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: const BorderSide(color: red500, width: 1),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: const BorderSide(color: red500, width: 2),
+      ),
+      errorStyle: const TextStyle(
+        color: red300,
+        fontSize: 12,
+        fontFamily: 'Alexandria',
+      ),
+    );
+  }
+
+  // Unified glass text field.
   Widget _buildModernTextField({
     required TextEditingController controller,
     required String label,
     required IconData icon,
-    required Gradient gradient,
     String? Function(String?)? validator,
     TextInputType? keyboardType,
     bool isPassword = false,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: isPassword,
+      textAlign: TextAlign.right,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 16,
+        fontFamily: 'Alexandria',
+        fontWeight: FontWeight.w500,
       ),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        obscureText: isPassword,
-        textAlign: TextAlign.right,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontFamily: 'Alexandria',
-          fontWeight: FontWeight.w500,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.9),
-            fontFamily: 'Alexandria',
-            fontSize: 16,
-          ),
-          floatingLabelStyle: const TextStyle(
-            color: Colors.white,
-            fontFamily: 'Alexandria',
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-          prefixIcon: Icon(
-            icon,
-            color: Colors.white,
-            size: 24,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 18,
-          ),
-          errorStyle: const TextStyle(
-            fontFamily: 'Alexandria',
-            fontSize: 12,
-          ),
-        ),
-        validator: validator,
-      ),
+      decoration: _fieldInputDecoration(label: label, icon: icon),
+      validator: validator,
     );
   }
 
-  // Modern gender dropdown with gradient
+  // Unified glass gender dropdown.
   Widget _buildModernGenderDropdown() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [sage500, Color(0xFFB8BF9D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return DropdownButtonFormField<Gender>(
+      value: _gender,
+      decoration: _fieldInputDecoration(
+        label: gender,
+        icon: Icons.wc_rounded,
+        asHint: true,
       ),
-      child: DropdownButtonFormField<Gender>(
-        value: _gender,
-        decoration: InputDecoration(
-          hintText: gender,
-          hintStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontFamily: 'Alexandria',
-            fontSize: 16,
-          ),
-          prefixIcon: const Icon(
-            Icons.wc_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 18,
-          ),
-        ),
-        dropdownColor: sage500,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontFamily: 'Alexandria',
-        ),
-        icon: const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 28),
-        items: const [
-          DropdownMenuItem(
-            value: Gender.male,
-            child: Text(
-              male,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-          DropdownMenuItem(
-            value: Gender.female,
-            child: Text(
-              female,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-        ],
-        onChanged: (Gender? value) {
-          setState(() => _gender = value);
-        },
-        validator: (value) {
-          if (value == null) {
-            return 'الرجاء اختيار الجنس';
-          }
-          return null;
-        },
+      dropdownColor: AppColors.primaryDeep,
+      borderRadius: _fieldRadius,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 16,
+        fontFamily: 'Alexandria',
       ),
+      icon: const Icon(Icons.arrow_drop_down_rounded,
+          color: Colors.white, size: 28),
+      items: const [
+        DropdownMenuItem(
+          value: Gender.male,
+          child: Text(
+            male,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+        DropdownMenuItem(
+          value: Gender.female,
+          child: Text(
+            female,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+      ],
+      onChanged: (Gender? value) {
+        setState(() => _gender = value);
+      },
+      validator: (value) {
+        if (value == null) {
+          return 'الرجاء اختيار الجنس';
+        }
+        return null;
+      },
     );
   }
 
-  // Birthday field with date picker
+  // Birthday field with date picker — glass treatment.
   Widget _buildBirthdayField() {
     return GestureDetector(
       onTap: _selectBirthday,
       child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [teal500, teal700],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              spreadRadius: 0,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: Colors.white.withValues(alpha: 0.10),
+          borderRadius: _fieldRadius,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: 18,
+        ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.cake_rounded,
-              color: Colors.white,
+              color: teal100,
               size: 24,
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1331,12 +1248,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Text(
                     'تاريخ الميلاد',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withValues(alpha: 0.85),
                       fontFamily: 'Alexandria',
                       fontSize: 14,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     _birthday != null
                         ? '${_birthday!.day}/${_birthday!.month}/${_birthday!.year}'
@@ -1362,160 +1279,103 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Modern user type dropdown with gradient
+  // Unified glass user-type dropdown.
   Widget _buildModernUserTypeDropdown() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [sage500, Color(0xFFB8BF9D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return DropdownButtonFormField<UserType>(
+      value: _userType,
+      decoration: _fieldInputDecoration(
+        label: userType,
+        icon: Icons.badge_rounded,
+        asHint: true,
       ),
-      child: DropdownButtonFormField<UserType>(
-        value: _userType,
-        decoration: InputDecoration(
-          hintText: userType,
-          hintStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontFamily: 'Alexandria',
-            fontSize: 16,
-          ),
-          prefixIcon: const Icon(
-            Icons.badge_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 18,
-          ),
-        ),
-        dropdownColor: sage500,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontFamily: 'Alexandria',
-        ),
-        icon: const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 28),
-        items: const [
-          DropdownMenuItem(
-            value: UserType.priest,
-            child: Text(
-              priest,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-          DropdownMenuItem(
-            value: UserType.superServant,
-            child: Text(
-              superServant,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-          DropdownMenuItem(
-            value: UserType.servant,
-            child: Text(
-              servant,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-          DropdownMenuItem(
-            value: UserType.child,
-            child: Text(
-              child,
-              style: TextStyle(fontFamily: 'Alexandria'),
-            ),
-          ),
-        ],
-        onChanged: (UserType? value) {
-          setState(() => _userType = value);
-        },
-        validator: (value) {
-          if (value == null) {
-            return 'الرجاء اختيار نوع المستخدم';
-          }
-          return null;
-        },
+      dropdownColor: AppColors.primaryDeep,
+      borderRadius: _fieldRadius,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 16,
+        fontFamily: 'Alexandria',
       ),
+      icon: const Icon(Icons.arrow_drop_down_rounded,
+          color: Colors.white, size: 28),
+      items: const [
+        DropdownMenuItem(
+          value: UserType.priest,
+          child: Text(
+            priest,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+        DropdownMenuItem(
+          value: UserType.superServant,
+          child: Text(
+            superServant,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+        DropdownMenuItem(
+          value: UserType.servant,
+          child: Text(
+            servant,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+        DropdownMenuItem(
+          value: UserType.child,
+          child: Text(
+            child,
+            style: TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        ),
+      ],
+      onChanged: (UserType? value) {
+        setState(() => _userType = value);
+      },
+      validator: (value) {
+        if (value == null) {
+          return 'الرجاء اختيار نوع المستخدم';
+        }
+        return null;
+      },
     );
   }
 
-  // Service type dropdown with gradient
+  // Unified glass service-type dropdown.
   Widget _buildServiceTypeDropdown() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [teal500, teal700],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return DropdownButtonFormField<ServiceType>(
+      value: _selectedServiceType,
+      decoration: _fieldInputDecoration(
+        label: 'الخدمة',
+        icon: Icons.calendar_view_week_rounded,
+        asHint: true,
       ),
-      child: DropdownButtonFormField<ServiceType>(
-        value: _selectedServiceType,
-        decoration: InputDecoration(
-          hintText: 'الخدمة',
-          hintStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontFamily: 'Alexandria',
-            fontSize: 16,
-          ),
-          prefixIcon: const Icon(
-            Icons.calendar_view_week_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 18,
-          ),
-        ),
-        dropdownColor: teal500,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontFamily: 'Alexandria',
-        ),
-        icon: const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 28),
-        items: ServiceType.values.map((service) {
-          return DropdownMenuItem<ServiceType>(
-            value: service,
-            child: Text(
-              service.displayName,
-              style: const TextStyle(fontFamily: 'Alexandria'),
-            ),
-          );
-        }).toList(),
-        onChanged: (ServiceType? value) {
-          setState(() => _selectedServiceType = value);
-        },
-        validator: (value) {
-          if (value == null) {
-            return 'الرجاء اختيار نوع الخدمة';
-          }
-          return null;
-        },
+      dropdownColor: AppColors.primaryDeep,
+      borderRadius: _fieldRadius,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 16,
+        fontFamily: 'Alexandria',
       ),
+      icon: const Icon(Icons.arrow_drop_down_rounded,
+          color: Colors.white, size: 28),
+      items: ServiceType.values.map((service) {
+        return DropdownMenuItem<ServiceType>(
+          value: service,
+          child: Text(
+            service.displayName,
+            style: const TextStyle(
+                fontFamily: 'Alexandria', color: Colors.white),
+          ),
+        );
+      }).toList(),
+      onChanged: (ServiceType? value) {
+        setState(() => _selectedServiceType = value);
+      },
+      validator: (value) {
+        if (value == null) {
+          return 'الرجاء اختيار نوع الخدمة';
+        }
+        return null;
+      },
     );
   }
 }

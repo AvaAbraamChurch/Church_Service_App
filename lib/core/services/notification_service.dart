@@ -1,5 +1,6 @@
 // lib/core/services/notification_service.dart
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -127,10 +128,10 @@ class NotificationService {
   Future<void> _playSfx() async {
     try {
       await _audioPlayer.play(AssetSource(_sfxPath));
-      print('🔊 Notification SFX played');
+      debugPrint('🔊 Notification SFX played');
     } catch (e) {
       // Never let audio errors break notification flow
-      print('⚠️ Failed to play notification SFX: $e');
+      debugPrint('⚠️ Failed to play notification SFX: $e');
     }
   }
 
@@ -142,31 +143,139 @@ class NotificationService {
   /// });
   /// ```
   Future<void> handleForegroundMessage(RemoteMessage message) async {
-    print('📬 Foreground FCM message received: ${message.messageId}');
+    debugPrint('📬 Foreground FCM message received: ${message.messageId}');
     await _playSfx();
     await saveNotificationFromRemoteMessage(message);
   }
 
   // ============ 🔔 READ: Existing Firestore Methods (Preserved) ============
 
-  /// Stream of notifications for current user (user-specific + global)
+  /// Stream of notifications for current user (user-specific + global).
+  ///
+  /// Uses two queries the security rules can verify (own + global) instead
+  /// of reading the whole collection and filtering on the client.
   Stream<List<NotificationModel>> getUserNotifications() {
-    if (_currentUserId == null) {
+    final uid = _currentUserId;
+    if (uid == null) {
       return Stream.value([]);
     }
 
-    return _notificationsCollection
-        .orderBy('timestamp', descending: true)
-        .limit(100)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => NotificationModel.fromFirestore(doc))
-          .where((notification) =>
-      notification.userId == _currentUserId ||
-          notification.userId == null)
-          .toList();
+    final own = _orderedOrFallback(
+      _notificationsCollection.where('userId', isEqualTo: uid),
+      limit: 100,
+    );
+    final global = _orderedOrFallback(
+      _notificationsCollection.where('userId', isNull: true),
+      limit: 50,
+    );
+
+    return _combineLatest2<List<NotificationModel>, List<NotificationModel>>(own, global, (a, b) {
+      final seen = <String>{};
+      final merged = <NotificationModel>[
+        for (final n in [...a, ...b])
+          if (seen.add(n.id)) n,
+      ]..sort((x, y) => _millis(y.timestamp).compareTo(_millis(x.timestamp)));
+      return merged;
     });
+  }
+
+  /// Runs [query] ordered by timestamp (needs the userId+timestamp index).
+  /// If the index is not deployed yet, falls back to an unordered query and
+  /// sorts on the client so the inbox still works. Errors become an empty list
+  /// so one failing half never blanks the whole inbox.
+  Stream<List<NotificationModel>> _orderedOrFallback(
+    Query<Map<String, dynamic>> query, {
+    required int limit,
+  }) {
+    List<NotificationModel> toModels(QuerySnapshot<Map<String, dynamic>> s) =>
+        s.docs.map((doc) => NotificationModel.fromFirestore(doc)).toList()
+          ..sort((x, y) =>
+              _millis(y.timestamp).compareTo(_millis(x.timestamp)));
+
+    late StreamController<List<NotificationModel>> controller;
+    StreamSubscription? sub;
+
+    void listenFallback() {
+      sub = query.limit(limit).snapshots().map(toModels).listen(
+        controller.add,
+        onError: (Object e) {
+          debugPrint('❌ Notifications query failed: $e');
+          controller.add(const []);
+        },
+      );
+    }
+
+    controller = StreamController<List<NotificationModel>>(
+      onListen: () {
+        sub = query
+            .orderBy('timestamp', descending: true)
+            .limit(limit)
+            .snapshots()
+            .map(toModels)
+            .listen(
+          controller.add,
+          onError: (Object e) {
+            if (e is FirebaseException && e.code == 'failed-precondition') {
+              debugPrint(
+                  '⚠️ notifications index missing — using unordered query. '
+                  'Run: firebase deploy --only firestore:indexes');
+              sub?.cancel();
+              listenFallback();
+            } else {
+              debugPrint('❌ Notifications query failed: $e');
+              controller.add(const []);
+            }
+          },
+        );
+      },
+      onCancel: () => sub?.cancel(),
+    );
+    return controller.stream;
+  }
+
+  static int _millis(dynamic ts) {
+    if (ts is Timestamp) return ts.millisecondsSinceEpoch;
+    if (ts is DateTime) return ts.millisecondsSinceEpoch;
+    return 0;
+  }
+
+  /// Emits [combine] of the latest values of [a] and [b] once both emitted.
+  static Stream<R> _combineLatest2<T, R>(
+    Stream<T> a,
+    Stream<T> b,
+    R Function(T, T) combine,
+  ) {
+    late StreamController<R> controller;
+    StreamSubscription<T>? subA;
+    StreamSubscription<T>? subB;
+    T? lastA;
+    T? lastB;
+    var hasA = false;
+    var hasB = false;
+
+    void emit() {
+      if (hasA && hasB) controller.add(combine(lastA as T, lastB as T));
+    }
+
+    controller = StreamController<R>(
+      onListen: () {
+        subA = a.listen((v) {
+          lastA = v;
+          hasA = true;
+          emit();
+        }, onError: controller.addError);
+        subB = b.listen((v) {
+          lastB = v;
+          hasB = true;
+          emit();
+        }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await subA?.cancel();
+        await subB?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   /// Stream of all notifications (for admin view)
@@ -189,30 +298,39 @@ class NotificationService {
         'isRead': true,
       });
     } catch (e) {
-      print('❌ Error marking notification as read: $e');
+      debugPrint('❌ Error marking notification as read: $e');
       rethrow;
     }
   }
 
   /// Mark all notifications as read for current user
   Future<void> markAllAsRead() async {
-    if (_currentUserId == null) return;
+    final uid = _currentUserId;
+    if (uid == null) return;
 
     try {
-      final snapshot = await _notificationsCollection
-          .where('isRead', isEqualTo: false)
-          .get();
+      final results = await Future.wait([
+        _notificationsCollection
+            .where('userId', isEqualTo: uid)
+            .where('isRead', isEqualTo: false)
+            .get(),
+        _notificationsCollection
+            .where('userId', isNull: true)
+            .where('isRead', isEqualTo: false)
+            .get(),
+      ]);
 
-      final batch = _firestore.batch();
-      for (var doc in snapshot.docs) {
-        final notification = NotificationModel.fromFirestore(doc);
-        if (notification.userId == _currentUserId || notification.userId == null) {
+      final docs = [for (final r in results) ...r.docs];
+      // Firestore batches are capped at 500 writes.
+      for (var i = 0; i < docs.length; i += 450) {
+        final batch = _firestore.batch();
+        for (final doc in docs.skip(i).take(450)) {
           batch.update(doc.reference, {'isRead': true});
         }
+        await batch.commit();
       }
-      await batch.commit();
     } catch (e) {
-      print('❌ Error marking all notifications as read: $e');
+      debugPrint('❌ Error marking all notifications as read: $e');
       rethrow;
     }
   }
@@ -222,28 +340,34 @@ class NotificationService {
     try {
       await _notificationsCollection.doc(notificationId).delete();
     } catch (e) {
-      print('❌ Error deleting notification: $e');
+      debugPrint('❌ Error deleting notification: $e');
       rethrow;
     }
   }
 
-  /// Get unread count for current user
+  /// Get unread count for current user (own + global)
   Stream<int> getUnreadCount() {
-    if (_currentUserId == null) {
+    final uid = _currentUserId;
+    if (uid == null) {
       return Stream.value(0);
     }
 
-    return _notificationsCollection
+    Stream<int> count(Query<Map<String, dynamic>> q) => q
         .where('isRead', isEqualTo: false)
         .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => NotificationModel.fromFirestore(doc))
-          .where((notification) =>
-      notification.userId == _currentUserId ||
-          notification.userId == null)
-          .length;
-    });
+        .map((s) => s.size)
+        .transform(StreamTransformer<int, int>.fromHandlers(
+          handleError: (e, st, sink) {
+            debugPrint('❌ Unread count failed: $e');
+            sink.add(0);
+          },
+        ));
+
+    return _combineLatest2<int, int>(
+      count(_notificationsCollection.where('userId', isEqualTo: uid)),
+      count(_notificationsCollection.where('userId', isNull: true)),
+      (a, b) => a + b,
+    );
   }
 
   /// Clear all notifications for current user
@@ -261,7 +385,7 @@ class NotificationService {
       }
       await batch.commit();
     } catch (e) {
-      print('❌ Error clearing notifications: $e');
+      debugPrint('❌ Error clearing notifications: $e');
       rethrow;
     }
   }
@@ -272,6 +396,13 @@ class NotificationService {
   Future<void> saveNotificationFromRemoteMessage(RemoteMessage message) async {
     final userId = _auth.currentUser?.uid;
     if (userId == null) return;
+
+    // Pushes sent by the app's own senders already have an inbox document;
+    // saving them again would show every message twice.
+    if (message.data['inboxSaved'] == 'true' ||
+        (message.data['notificationId']?.toString().isNotEmpty ?? false)) {
+      return;
+    }
 
     // Play SFX — called here for background/terminated app scenarios.
     // For foreground, prefer handleForegroundMessage() to avoid double-play.
@@ -291,7 +422,7 @@ class NotificationService {
         'source': 'fcm', // Mark as received via FCM
       });
     } catch (e) {
-      print('❌ Error saving FCM notification to Firestore: $e');
+      debugPrint('❌ Error saving FCM notification to Firestore: $e');
       rethrow;
     }
   }
@@ -316,8 +447,8 @@ class NotificationService {
   /// );
   ///
   /// if (result.success) {
-  ///   print('✅ Notification created: ${result.notificationId}');
-  ///   print('📱 Push sent to ${result.pushSent} devices');
+  ///   debugPrint('✅ Notification created: ${result.notificationId}');
+  ///   debugPrint('📱 Push sent to ${result.pushSent} devices');
   /// }
   /// ```
   Future<NotificationResult> createNotificationViaEdge({
@@ -345,7 +476,7 @@ class NotificationService {
     }
 
     try {
-      print('🔔 Sending notification via Edge Function: "$title"');
+      debugPrint('🔔 Sending notification via Edge Function: "$title"');
 
       final input = NotificationInput(
         title: title,
@@ -369,7 +500,7 @@ class NotificationService {
         body: jsonEncode(input.toJson()),
       ).timeout(const Duration(seconds: 30));
 
-      print('📡 Edge Function response: ${response.statusCode}');
+      debugPrint('📡 Edge Function response: ${response.statusCode}');
 
       // Handle HTTP errors
       if (response.statusCode == 401) {
@@ -402,18 +533,18 @@ class NotificationService {
       }
 
       final result = NotificationResult.fromJson(responseData);
-      print('✅ Notification created: ${result.notificationId}, push sent: ${result.pushSent}');
+      debugPrint('✅ Notification created: ${result.notificationId}, push sent: ${result.pushSent}');
 
       return result;
 
     } on http.ClientException catch (e) {
-      print('❌ Network error: $e');
+      debugPrint('❌ Network error: $e');
       throw Exception('Network error: Check connection and function URL');
     } on TimeoutException catch (e) {
-      print('❌ Timeout: $e');
+      debugPrint('❌ Timeout: $e');
       throw Exception('Request timed out after 30 seconds');
     } catch (e) {
-      print('❌ Unexpected error in createNotificationViaEdge: $e');
+      debugPrint('❌ Unexpected error in createNotificationViaEdge: $e');
       rethrow;
     }
   }
@@ -484,13 +615,13 @@ class NotificationService {
       return reachableCodes.contains(response.statusCode);
 
     } on TimeoutException {
-      print('⏱️ Edge Function health check timed out');
+      debugPrint('⏱️ Edge Function health check timed out');
       return false;
     } on http.ClientException catch (e) {
-      print('🌐 Network error checking Edge Function: $e');
+      debugPrint('🌐 Network error checking Edge Function: $e');
       return false;
     } catch (e) {
-      print('❓ Unexpected error in health check: $e');
+      debugPrint('❓ Unexpected error in health check: $e');
       return false;
     }
   }
@@ -498,10 +629,10 @@ class NotificationService {
   /// Log configuration status (debug only)
   void logConfig({bool verbose = false}) {
     if (verbose) {
-      print('🔔 NotificationService Config:');
-      print('   Edge Function URL: $_edgeFunctionUrl');
-      print('   ADMIN_API_KEY set: ${_adminApiKey.isNotEmpty}');
-      print('   Current user: ${_currentUserId ?? "none"}');
+      debugPrint('🔔 NotificationService Config:');
+      debugPrint('   Edge Function URL: $_edgeFunctionUrl');
+      debugPrint('   ADMIN_API_KEY set: ${_adminApiKey.isNotEmpty}');
+      debugPrint('   Current user: ${_currentUserId ?? "none"}');
     }
   }
 

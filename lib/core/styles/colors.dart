@@ -1,6 +1,16 @@
 import 'dart:ui';
-// Teal/Aqua Group
 
+// ---------------------------------------------------------------------------
+// Nenshiri Emporo — color palette
+//
+// The raw palette below is the original source of truth (kept unchanged so
+// every existing reference keeps working). The `AppColors` section at the
+// bottom adds SEMANTIC roles on top of it: use those in new/refactored code
+// so the teal identity stays consistent as the app is reworked module by
+// module. Prefer AppColors.* over reaching for a raw shade directly.
+// ---------------------------------------------------------------------------
+
+// Teal/Aqua Group
 const Color teal900 = Color(0xFF003844); // Darkest
 const Color teal800 = Color(0xFF004D56); // Dark
 const Color teal700 = Color(0xFF005A69); // Darker
@@ -31,3 +41,55 @@ const Color sage600 = Color(0xFF8D946E);
 const Color sage700 = Color(0xFF737A57);
 const Color sage900 = Color(0xFF4A4F3A);
 const Color tawny = Color(0xFFBE8961);
+
+// ---------------------------------------------------------------------------
+// Semantic roles — the vocabulary the UI should speak in.
+//
+// These map the raw palette to intent (surface, accent, text, state) so a
+// screen never has to decide "is teal600 or teal700 the right divider?" — it
+// asks for AppColors.border. Changing the identity later means editing these
+// lines, not hunting through every widget.
+// ---------------------------------------------------------------------------
+
+class AppColors {
+  // Brand
+  static const Color primary = teal500; // main brand color / interactive
+  static const Color primaryDark = teal700; // pressed / deep brand
+  static const Color primaryDeep = teal900; // darkest brand, app background
+  static const Color primaryLight = teal100; // light brand (app bars, chips)
+
+  // The single accent. Reserved for emphasis — a featured item, a highlight,
+  // a value worth the eye. Restraint is the point; don't paint with gold.
+  static const Color accent = brown300; // gold
+  static const Color accentDark = brown500;
+
+  // Backgrounds & surfaces (the app runs on a dark teal ground)
+  static const Color background = teal900; // scaffold ground
+  static const Color surface = teal800; // raised card on dark ground
+  static const Color surfaceMuted = teal700; // secondary / disabled surface
+  static const Color surfacePanel = teal300; // light panel that holds content
+  static const Color surfaceLight = teal50; // near-white surface
+
+  // Text — on dark ground unless the "-OnLight" variant is named
+  static const Color textOnDark = Color(0xFFFFFFFF);
+  static const Color textOnDarkMuted = Color(0xB3FFFFFF); // white @ 70%
+  static const Color textOnDarkFaint = Color(0x80FFFFFF); // white @ 50%
+  static const Color textOnLight = teal900;
+  static const Color textOnLightMuted = Color(0xFF4A5B60);
+
+  // Lines & dividers
+  static const Color border = Color(0x1FFFFFFF); // hairline on dark
+  static const Color borderStrong = Color(0x33FFFFFF);
+
+  // State
+  static const Color success = sage600;
+  static const Color warning = brown500;
+  static const Color danger = red700;
+  static const Color info = teal400;
+
+  // Icon defaults
+  static const Color iconOnDark = Color(0xFFFFFFFF);
+  static const Color iconOnLight = teal900;
+
+  AppColors._();
+}

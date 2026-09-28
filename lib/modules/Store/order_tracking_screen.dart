@@ -37,7 +37,7 @@ class OrderTrackingScreen extends StatelessWidget {
                 }
 
                 if (snapshot.hasError) {
-                  print('Order tracking error: ${snapshot.error}');
+                  debugPrint('Order tracking error: ${snapshot.error}');
                   return Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),

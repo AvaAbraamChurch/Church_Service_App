@@ -254,6 +254,117 @@ class OrderRepository {
     }
   }
 
+  /// Edit an order's items (store admin action).
+  ///
+  /// Atomically: recomputes subtotal/discount/total from [newItems], adjusts
+  /// the buyer's coupon points by the difference (refund when the order
+  /// shrinks, charge when it grows), restores or consumes product stock, and
+  /// logs a pointsTransactions record. Mirrors the cancel/refund flow so the
+  /// coupon economy stays consistent.
+  Future<void> updateOrderItems(
+    OrderModel order,
+    List<OrderItem> newItems,
+  ) async {
+    if (newItems.isEmpty) {
+      throw Exception('لا يمكن ترك الطلب بدون أصناف. ألغِ الطلب بدلاً من ذلك.');
+    }
+
+    final newSubtotal =
+        newItems.fold<double>(0, (s, i) => s + i.price * i.quantity);
+    final newTotal = newItems.fold<double>(0, (s, i) => s + i.totalPrice);
+    final newDiscount = newSubtotal - newTotal;
+    final newPointsCost = newTotal.round();
+
+    final metadata = order.metadata ?? <String, dynamic>{};
+    final paidWithPoints = metadata['paidWithPoints'] as bool? ?? false;
+    final oldPointsDeducted =
+        metadata['pointsDeducted'] as int? ?? order.total.round();
+    final userId = order.userId;
+
+    final oldQty = <String, int>{};
+    for (final it in order.items) {
+      oldQty[it.productId] = (oldQty[it.productId] ?? 0) + it.quantity;
+    }
+    final newQty = <String, int>{};
+    for (final it in newItems) {
+      newQty[it.productId] = (newQty[it.productId] ?? 0) + it.quantity;
+    }
+    final productIds = {...oldQty.keys, ...newQty.keys};
+
+    await _firestore.runTransaction((tx) async {
+      final orderRef = _ordersCollection.doc(order.id);
+      final userRef = _firestore.collection('users').doc(userId);
+
+      // ---- reads first (Firestore requires all reads before writes) ----
+      final userDoc = paidWithPoints ? await tx.get(userRef) : null;
+      final prodRefs = <String, DocumentReference>{};
+      final prodDocs = <String, DocumentSnapshot>{};
+      for (final pid in productIds) {
+        final ref = _firestore.collection('products').doc(pid);
+        prodRefs[pid] = ref;
+        prodDocs[pid] = await tx.get(ref);
+      }
+
+      // ---- points adjustment ----
+      final delta = oldPointsDeducted - newPointsCost; // >0 refund, <0 charge
+      int? previousBalance;
+      int? newBalance;
+      if (paidWithPoints && userDoc != null && userDoc.exists && delta != 0) {
+        final current =
+            (userDoc.data() as Map<String, dynamic>)['couponPoints'] as int? ??
+                0;
+        previousBalance = current;
+        var updated = current + delta;
+        if (updated < 0) updated = 0;
+        newBalance = updated;
+        tx.update(userRef, {
+          'couponPoints': updated,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      // ---- stock: restore removed qty, consume added qty ----
+      for (final pid in productIds) {
+        final d = (oldQty[pid] ?? 0) - (newQty[pid] ?? 0);
+        if (d != 0 && (prodDocs[pid]?.exists ?? false)) {
+          tx.update(prodRefs[pid]!, {
+            'stock': FieldValue.increment(d),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+
+      // ---- order update ----
+      tx.update(orderRef, {
+        'items': newItems.map((i) => i.toMap()).toList(),
+        'subtotal': newSubtotal,
+        'discount': newDiscount,
+        'total': newTotal,
+        'metadata': {
+          ...metadata,
+          if (paidWithPoints) 'pointsDeducted': newPointsCost,
+          'lastEditedByAdminAt': FieldValue.serverTimestamp(),
+        },
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // ---- audit log ----
+      if (paidWithPoints && previousBalance != null && delta != 0) {
+        final trxRef = _firestore.collection('pointsTransactions').doc();
+        tx.set(trxRef, {
+          'userId': userId,
+          'orderId': order.id,
+          'points': delta.abs(),
+          'type': delta > 0 ? 'REFUND' : 'CHARGE',
+          'reason': 'Order edited by store admin',
+          'previousBalance': previousBalance,
+          'newBalance': newBalance,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
   /// Update order status
   Future<void> updateOrderStatus(
     String orderId,

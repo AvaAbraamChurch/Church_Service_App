@@ -166,8 +166,8 @@ class _VisitPriestViewState extends State<VisitPriestView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (BuildContext context) => widget.attendanceCubit,
+    return BlocProvider.value(
+      value: widget.attendanceCubit,
       child: BlocConsumer<AttendanceCubit, AttendanceState>(
         builder: (BuildContext context, state) {
           return ThemedScaffold(

@@ -180,15 +180,19 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await notificationService.saveNotificationFromRemoteMessage(message);
   } catch (e) {
     // ignore: avoid_print
-    print('❌ Failed to save notification via service: $e');
+    debugPrint('❌ Failed to save notification via service: $e');
   }
 
-  // Show local notification
-  try {
-    await showLocalNotification(message);
-  } catch (e) {
-    // ignore: avoid_print
-    print('❌ Failed to show local notification: $e');
+  // Show local notification — only for data-only messages. When the push has
+  // a `notification` payload, Android already shows it in the tray, and
+  // showing it again here would make it appear twice.
+  if (message.notification == null) {
+    try {
+      await showLocalNotification(message);
+    } catch (e) {
+      // ignore: avoid_print
+      debugPrint('❌ Failed to show local notification: $e');
+    }
   }
 }
 
@@ -208,7 +212,7 @@ void callbackDispatcher() {
       return Future.value(true);
     } catch (e) {
       // ignore: avoid_print
-      print('❌ Workmanager task error: $e');
+      debugPrint('❌ Workmanager task error: $e');
       return Future.value(false);
     }
   });
@@ -225,7 +229,7 @@ Future<void> checkNotificationServiceHealth() async {
 
     if (adminApiKey.isEmpty) {
       // ignore: avoid_print
-      print('⚠️ ADMIN_API_KEY not set — skipping Edge Function health check');
+      debugPrint('⚠️ ADMIN_API_KEY not set — skipping Edge Function health check');
       return;
     }
 
@@ -242,7 +246,7 @@ Future<void> checkNotificationServiceHealth() async {
     final reachable = [200, 400, 401].contains(response.statusCode);
 
     // ignore: avoid_print
-    print('🔔 Edge Function health check: ${reachable ? '✅ OK' : '❌ FAILED'} (status: ${response.statusCode})');
+    debugPrint('🔔 Edge Function health check: ${reachable ? '✅ OK' : '❌ FAILED'} (status: ${response.statusCode})');
 
     // Optional: Alert admin users if unreachable
     if (!reachable) {
@@ -253,7 +257,7 @@ Future<void> checkNotificationServiceHealth() async {
 
         if (isAdmin) {
           // ignore: avoid_print
-          print('⚠️ Admin user detected: Notification service unreachable');
+          debugPrint('⚠️ Admin user detected: Notification service unreachable');
           // Optional: Set flag for UI warning
           // await CacheHelper.setNotificationServiceDown(true);
         }
@@ -261,13 +265,13 @@ Future<void> checkNotificationServiceHealth() async {
     }
   } on TimeoutException {
     // ignore: avoid_print
-    print('⏱️ Edge Function health check timed out');
+    debugPrint('⏱️ Edge Function health check timed out');
   } on http.ClientException catch (e) {
     // ignore: avoid_print
-    print('🌐 Network error checking Edge Function: $e');
+    debugPrint('🌐 Network error checking Edge Function: $e');
   } catch (e) {
     // ignore: avoid_print
-    print('❓ Unexpected error in health check: $e');
+    debugPrint('❓ Unexpected error in health check: $e');
   }
 }
 
@@ -336,33 +340,33 @@ void main() async {
       await LocalAttendanceRepository.init();
       await LocalPointsRepository.init();
       // ignore: avoid_print
-      print('✅ Local storage initialized');
+      debugPrint('✅ Local storage initialized');
 
       // Clean up old pending items (optional)
       final attendanceRepo = LocalAttendanceRepository();
       final attendanceDeleted = await attendanceRepo.deleteOldPending(olderThanDays: 30);
       if (attendanceDeleted > 0) {
         // ignore: avoid_print
-        print('🗑️ Deleted $attendanceDeleted old pending attendance items');
+        debugPrint('🗑️ Deleted $attendanceDeleted old pending attendance items');
       }
 
       final pointsRepo = LocalPointsRepository();
       final pointsDeleted = await pointsRepo.deleteOldPending(olderThanDays: 30);
       if (pointsDeleted > 0) {
         // ignore: avoid_print
-        print('🗑️ Deleted $pointsDeleted old pending points items');
+        debugPrint('🗑️ Deleted $pointsDeleted old pending points items');
       }
 
       // Log stats
       // ignore: avoid_print
-      print('📊 Attendance stats: ${attendanceRepo.getStatistics()}');
+      debugPrint('📊 Attendance stats: ${attendanceRepo.getStatistics()}');
       // ignore: avoid_print
-      print('📊 Points stats: ${pointsRepo.getStatistics()}');
+      debugPrint('📊 Points stats: ${pointsRepo.getStatistics()}');
     } catch (e, st) {
       // ignore: avoid_print
-      print('❌ Initialization error: $e');
+      debugPrint('❌ Initialization error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st.toString());
     }
 
     // ============ Workmanager Setup ============
@@ -375,9 +379,9 @@ void main() async {
       );
     } catch (e, st) {
       // ignore: avoid_print
-      print('⚠️ Workmanager initialization error: $e');
+      debugPrint('⚠️ Workmanager initialization error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st.toString());
     }
 
     // (Token already registered above at startup — no duplicate call needed.)
@@ -433,9 +437,9 @@ void main() async {
         await showLocalNotification(message);
       } catch (e, st) {
         // ignore: avoid_print
-        print('❌ onMessage handling error: $e');
+        debugPrint('❌ onMessage handling error: $e');
         // ignore: avoid_print
-        print(st);
+        debugPrint(st.toString());
       }
     });
 
@@ -460,9 +464,9 @@ void main() async {
       );
     } catch (e, st) {
       // ignore: avoid_print
-      print('⚠️ RemoteConfig error: $e');
+      debugPrint('⚠️ RemoteConfig error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st.toString());
     }
   }
 

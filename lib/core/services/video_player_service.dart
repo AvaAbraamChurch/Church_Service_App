@@ -22,6 +22,11 @@ class VideoPlayerService {
   }
 
   /// Build player widget
+  // Brand gold — matches AppColors.accent (brown300).
+  static const Color _accent = Color(0xFFD3A34E);
+
+  /// Build player widget with the built-in, easy-to-use control bar
+  /// (tap to play/pause, scrub, playback speed, fullscreen).
   static Widget buildPlayer({
     required YoutubePlayerController controller,
     bool showProgressIndicator = true,
@@ -29,11 +34,23 @@ class VideoPlayerService {
     return YoutubePlayer(
       controller: controller,
       showVideoProgressIndicator: showProgressIndicator,
-      progressIndicatorColor: Colors.red,
+      progressIndicatorColor: _accent,
       progressColors: const ProgressBarColors(
-        playedColor: Colors.red,
-        handleColor: Colors.redAccent,
+        playedColor: _accent,
+        handleColor: _accent,
+        bufferedColor: Colors.white24,
+        backgroundColor: Colors.white10,
       ),
+      bottomActions: [
+        const SizedBox(width: 8),
+        CurrentPosition(),
+        const SizedBox(width: 8),
+        ProgressBar(isExpanded: true),
+        const SizedBox(width: 8),
+        RemainingDuration(),
+        PlaybackSpeedButton(),
+        FullScreenButton(),
+      ],
     );
   }
 

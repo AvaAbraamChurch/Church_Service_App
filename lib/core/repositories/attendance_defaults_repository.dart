@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:flutter/foundation.dart';
 /// Repository for managing default attendance points values
 class AttendanceDefaultsRepository {
   final DocumentReference _doc = FirebaseFirestore.instance
@@ -33,7 +34,7 @@ class AttendanceDefaultsRepository {
         'bible': _parseIntField(data, 'bible'),
       };
     } catch (e) {
-      print('Error getting attendance defaults: $e');
+      debugPrint('Error getting attendance defaults: $e');
       return Map<String, int>.from(_fallback);
     }
   }
@@ -62,7 +63,7 @@ class AttendanceDefaultsRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
-      print('Error setting attendance defaults: $e');
+      debugPrint('Error setting attendance defaults: $e');
       rethrow;
     }
   }

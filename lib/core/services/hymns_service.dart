@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'package:flutter/foundation.dart';
 import '../models/hymn_model.dart';
 
 /// Service for managing hymns data from Firestore
@@ -68,7 +69,7 @@ class HymnsService {
       }
       return null;
     } catch (e) {
-      print('Error getting hymn: $e');
+      debugPrint('Error getting hymn: $e');
       return null;
     }
   }
@@ -79,7 +80,7 @@ class HymnsService {
       final docRef = await _hymnsCollection.add(hymn.toMap());
       return docRef.id;
     } catch (e) {
-      print('Error adding hymn: $e');
+      debugPrint('Error adding hymn: $e');
       return null;
     }
   }
@@ -90,7 +91,7 @@ class HymnsService {
       await _hymnsCollection.doc(hymnId).update(hymn.toMap());
       return true;
     } catch (e) {
-      print('Error updating hymn: $e');
+      debugPrint('Error updating hymn: $e');
       return false;
     }
   }
@@ -101,7 +102,7 @@ class HymnsService {
       await _hymnsCollection.doc(hymnId).delete();
       return true;
     } catch (e) {
-      print('Error deleting hymn: $e');
+      debugPrint('Error deleting hymn: $e');
       return false;
     }
   }

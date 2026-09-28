@@ -14,7 +14,7 @@ class UserClassesService {
         .map((snapshot) {
       final userClasses = <String>{};
       for (var doc in snapshot.docs) {
-        final userClass = doc['userClass'] as String?;
+        final userClass = doc.data()['userClass'] as String?;
         if (userClass != null && userClass.isNotEmpty) {
           userClasses.add(userClass);
         }
@@ -33,7 +33,7 @@ class UserClassesService {
     return _firestore.collection(_collectionPath).get().then((snapshot) {
       final userClasses = <String>{};
       for (var doc in snapshot.docs) {
-        final userClass = doc['userClass'] as String?;
+        final userClass = doc.data()['userClass'] as String?;
         if (userClass != null && userClass.isNotEmpty) {
           userClasses.add(userClass);
         }
@@ -68,7 +68,7 @@ class UserClassesService {
     final classCounts = <String, int>{};
 
     for (var doc in snapshot.docs) {
-      final userClass = doc['userClass'] as String?;
+      final userClass = doc.data()['userClass'] as String?;
       if (userClass != null && userClass.isNotEmpty) {
         classCounts[userClass] = (classCounts[userClass] ?? 0) + 1;
       }

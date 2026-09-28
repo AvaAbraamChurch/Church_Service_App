@@ -17,7 +17,7 @@ class SessionChecker {
   Future<bool> checkAndHandleSession(BuildContext context) async {
     // Check if session has expired
     if (_authRepository.isSessionExpired()) {
-      print('⏰ Session has expired');
+      debugPrint('⏰ Session has expired');
 
       // Sign out user
       await _authRepository.signOut();
@@ -33,7 +33,7 @@ class SessionChecker {
     // Session is still valid
     final remainingTime = _authRepository.getRemainingSessionTime();
     if (remainingTime != null) {
-      print('✅ Session valid. Remaining time: ${remainingTime.inHours}h ${remainingTime.inMinutes % 60}m');
+      debugPrint('✅ Session valid. Remaining time: ${remainingTime.inHours}h ${remainingTime.inMinutes % 60}m');
     }
 
     return true;

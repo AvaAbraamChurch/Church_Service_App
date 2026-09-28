@@ -3,7 +3,6 @@ import 'package:church/core/models/competitions/competition_model.dart';
 import 'package:church/core/repositories/competitions_repository.dart';
 import 'package:church/core/repositories/questions_repository.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
-import 'package:church/core/services/coupon_points_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../services/notification_service.dart';
 import 'competitions_states.dart';
@@ -13,7 +12,6 @@ final service = NotificationService();
 class CompetitionsCubit extends Cubit<CompetitionsState> {
   final CompetitionsRepository competitionsRepository;
   final QuestionsRepository questionsRepository;
-  final CouponPointsService _pointsService = CouponPointsService();
   final CloudinaryUploadService _cloudinaryUploadService =
       CloudinaryUploadService();
 
@@ -455,30 +453,34 @@ class CompetitionsCubit extends Cubit<CompetitionsState> {
 
   // ==================== User Results ====================
 
-  Future<void> submitCompetitionResult({
+  /// Saves the result and credits the coupon points atomically.
+  /// Returns how many points were added (0 when the competition was already
+  /// completed before — points are granted once per competition).
+  Future<({int awardedPoints, bool alreadyCompleted})> submitCompetitionResult({
     required String userId,
     required String competitionId,
     required double score,
     required int totalQuestions,
     required int correctAnswers,
+    String? competitionName,
   }) async {
     try {
       emit(SubmitAnswersLoading());
 
-      final resultId = await competitionsRepository.saveCompetitionResult(
+      final outcome = await competitionsRepository.submitResultWithReward(
         userId: userId,
         competitionId: competitionId,
         score: score,
-        totalQuestions: totalQuestions.toDouble(),
+        totalQuestions: totalQuestions,
         correctAnswers: correctAnswers,
-        completedAt: DateTime.now(),
+        competitionName: competitionName,
       );
 
-      if (score > 0) {
-        await _pointsService.addPoints(userId, score.ceil(), orderId: resultId);
-      }
-
       emit(SubmitAnswersSuccess(score, totalQuestions * 10));
+      return (
+        awardedPoints: outcome.awardedPoints,
+        alreadyCompleted: outcome.alreadyCompleted,
+      );
     } catch (e) {
       emit(SubmitAnswersError(e.toString()));
       rethrow;

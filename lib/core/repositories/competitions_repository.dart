@@ -483,6 +483,96 @@ class CompetitionsRepository {
 
   // ==================== COMPETITION RESULTS METHODS ====================
 
+  /// Saves a child's competition result AND credits the coupon points in one
+  /// atomic write, so the points can never be lost or granted twice.
+  ///
+  /// Uses fixed document IDs that `firestore.rules` checks:
+  ///   competitionResults/{competitionId}_{uid}
+  ///   pointsTransactions/competition_{competitionId}_{uid}
+  /// The user's `couponPoints` may only grow by exactly the amount recorded
+  /// in that brand-new transaction, and only once per competition.
+  ///
+  /// Returns `alreadyCompleted: true` (and awards nothing) when the child has
+  /// already submitted this competition before.
+  Future<({String resultId, int awardedPoints, bool alreadyCompleted})>
+      submitResultWithReward({
+    required String userId,
+    required String competitionId,
+    required double score,
+    required int totalQuestions,
+    required int correctAnswers,
+    String? competitionName,
+  }) async {
+    final results = _firestore.collection('competitionResults');
+
+    // Any earlier result (old random IDs included) means points were already
+    // handled for this competition — never award twice.
+    final existing = await results
+        .where('userId', isEqualTo: userId)
+        .where('competitionId', isEqualTo: competitionId)
+        .limit(1)
+        .get();
+    if (existing.docs.isNotEmpty) {
+      return (
+        resultId: existing.docs.first.id,
+        awardedPoints: 0,
+        alreadyCompleted: true,
+      );
+    }
+
+    final points = score > 0 ? score.ceil() : 0;
+    final resultRef = results.doc('${competitionId}_$userId');
+    final txRef = _firestore
+        .collection('pointsTransactions')
+        .doc('competition_${competitionId}_$userId');
+    final userRef = _firestore.collection('users').doc(userId);
+
+    await _firestore.runTransaction((tx) async {
+      final userSnap = await tx.get(userRef);
+      if (!userSnap.exists) throw Exception('User not found');
+      final raw = userSnap.data()?['couponPoints'];
+      final current = raw is num ? raw.toInt() : 0;
+
+      tx.set(resultRef, {
+        'userId': userId,
+        'competitionId': competitionId,
+        'score': score,
+        'totalQuestions': totalQuestions.toDouble(),
+        'correctAnswers': correctAnswers,
+        'awardedPoints': points,
+        'completedAt': Timestamp.fromDate(DateTime.now()),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (points > 0) {
+        tx.set(txRef, {
+          'userId': userId,
+          'competitionId': competitionId,
+          'orderId': resultRef.id,
+          'points': points,
+          'type': 'ADDITION',
+          'reason': (competitionName != null && competitionName.isNotEmpty)
+              ? 'مسابقة: $competitionName'
+              : 'مسابقة',
+          'previousBalance': current,
+          'newBalance': current + points,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        tx.update(userRef, {
+          'couponPoints': current + points,
+          'lastCompetitionRewardId': competitionId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+
+    return (
+      resultId: resultRef.id,
+      awardedPoints: points,
+      alreadyCompleted: false,
+    );
+  }
+
   /// Save competition result for a user
   Future<String> saveCompetitionResult({
     required String userId,

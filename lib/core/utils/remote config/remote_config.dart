@@ -48,9 +48,9 @@ class RemoteConfigService {
     } catch (e, st) {
       // Log remote config initialization errors
       // ignore: avoid_print
-      print('RemoteConfig.initialize error: $e');
+      debugPrint('RemoteConfig.initialize error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st as String?);
     }
   }
 
@@ -62,9 +62,9 @@ class RemoteConfigService {
     } catch (e, st) {
       // Log fetch/activate errors
       // ignore: avoid_print
-      print('RemoteConfig.fetchAndActivate error: $e');
+      debugPrint('RemoteConfig.fetchAndActivate error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st as String?);
       return false;
     }
   }
@@ -157,9 +157,9 @@ class RemoteConfigService {
     } catch (e, st) {
       // Log activate errors
       // ignore: avoid_print
-      print('RemoteConfig.activate error: $e');
+      debugPrint('RemoteConfig.activate error: $e');
       // ignore: avoid_print
-      print(st);
+      debugPrint(st as String?);
       return false;
     }
   }

@@ -16,6 +16,7 @@ import '../../core/blocs/auth/auth_cubit.dart';
 import '../../core/blocs/auth/auth_states.dart';
 import '../Store/store_screen.dart';
 import '../../shared/avatar_display_widget.dart';
+import '../../shared/brand_widgets.dart';
 import 'avatar_customizer_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -742,19 +743,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.star,
-                color: Colors.amber,
-                size: 35,
-              ),
-            ),
+            const CouponCoin(size: 60),
             const SizedBox(width: 20),
             Expanded(
               child: Column(
@@ -769,7 +758,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$points كوبون',
+                    '${CouponPoints.format(points)} كوبون',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,

@@ -33,6 +33,10 @@ class UserModel {
   final String email;
   final String? phoneNumber;
   final String? address;
+  /// Home location for visit route planning (الافتقاد). Null until a
+  /// servant/admin drops a pin on the child's profile.
+  final double? latitude;
+  final double? longitude;
   final UserType userType;
   final Gender gender;
   final String userClass;
@@ -71,6 +75,8 @@ class UserModel {
     required this.serviceType,
     this.phoneNumber,
     this.address,
+    this.latitude,
+    this.longitude,
     this.profileImageUrl,
     this.avatar,
     this.fcmToken,
@@ -96,6 +102,8 @@ class UserModel {
     String? email,
     String? phoneNumber,
     String? address,
+    double? latitude,
+    double? longitude,
     UserType? userType,
     Gender? gender,
     String? userClass,
@@ -122,6 +130,8 @@ class UserModel {
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       address: address ?? this.address,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       userType: userType ?? this.userType,
       gender: gender ?? this.gender,
       userClass: userClass ?? this.userClass,
@@ -150,6 +160,8 @@ class UserModel {
       'email': email,
       if (phoneNumber != null) 'phoneNumber': phoneNumber,
       if (address != null) 'address': address,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
       if (profileImageUrl != null) 'profileImageUrl': profileImageUrl,
       if (avatar != null) 'avatar': avatar,
       if (fcmToken != null) 'fcm_token': fcmToken,
@@ -190,6 +202,8 @@ class UserModel {
       email: (data['email'] ?? '').toString(),
       phoneNumber: (data['phoneNumber'] ?? data['phone'])?.toString(),
       address: (data['address'] ?? data['addr'])?.toString(),
+      latitude: _toDouble(data['latitude'] ?? data['lat']),
+      longitude: _toDouble(data['longitude'] ?? data['lng'] ?? data['lon']),
       profileImageUrl: (data['profileImageUrl'])?.toString(),
       avatar: (data['avatar'])?.toString(),
       fcmToken: (data['fcm_token'] ?? data['fcmToken'])?.toString(),
@@ -240,6 +254,8 @@ class UserModel {
         other.email == email &&
         other.phoneNumber == phoneNumber &&
         other.address == address &&
+        other.latitude == latitude &&
+        other.longitude == longitude &&
         other.userType == userType &&
         other.gender == gender &&
         other.userClass == userClass &&
@@ -282,6 +298,18 @@ class UserModel {
     isAdmin,
     storeAdmin,
   );
+
+  /// Whether this user has a pinned home location usable for route planning.
+  bool get hasLocation => latitude != null && longitude != null;
+
+  static double? _toDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is double) return v;
+    if (v is int) return v.toDouble();
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v.trim());
+    return null;
+  }
 
   static fromDocumentSnapshot(DocumentSnapshot<Map<String, dynamic>> snapshot) {
     return UserModel.fromMap(snapshot.data(), id: snapshot.id);

@@ -7,6 +7,9 @@ import 'package:church/core/services/notification_service.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:church/core/services/cloudinary_upload_service.dart';
 import 'package:flutter/material.dart';
 
 class AddHymnScreen extends StatefulWidget {
@@ -22,6 +25,9 @@ class AddHymnScreen extends StatefulWidget {
 class _AddHymnScreenState extends State<AddHymnScreen> {
   final _formKey = GlobalKey<FormState>();
   final HymnsService _hymnsService = HymnsService();
+  final CloudinaryUploadService _cloudinary = CloudinaryUploadService();
+  bool _uploadingAudio = false;
+  bool _uploadingVideo = false;
 
   // Controllers
   final _titleController = TextEditingController();
@@ -34,6 +40,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
   final _videoUrlController = TextEditingController();
   final _orderController = TextEditingController(text: '0');
   final _occasionController = TextEditingController();
+  final _descriptionController = TextEditingController();
 
   List<String> _availableUserClasses = [];
   final Set<String> _selectedUserClasses = {};
@@ -102,6 +109,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
     _videoUrlController.dispose();
     _orderController.dispose();
     _occasionController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -126,6 +134,9 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
       final hymn = HymnModel(
         id: '',
         title: _titleController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
         arabicTitle: _arabicTitleController.text.trim(),
         copticTitle: _copticTitleController.text.trim(),
         copticArlyrics: _copticArlyricsController.text.trim().isEmpty
@@ -253,14 +264,15 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                   const SizedBox(height: 16),
                   _buildTextField(
                     controller: _titleController,
-                    label: 'العنوان - قبطي معرب',
+                    label: 'العنوان - قبطي معرب (اختياري)',
                     hint: 'أدخل العنوان بالقبطي المعرب',
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'العنوان بالقبطي المعرب مطلوب';
-                      }
-                      return null;
-                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _descriptionController,
+                    label: 'وصف اللحن (اختياري)',
+                    hint: 'نبذة قصيرة عن اللحن ومناسبته',
+                    maxLines: 3,
                   ),
 
                   const SizedBox(height: 32),
@@ -298,6 +310,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                     hint: 'https://example.com/audio.mp3',
                     keyboardType: TextInputType.url,
                   ),
+                  _buildUploadButton(isVideo: false, controller: _audioUrlController),
                   const SizedBox(height: 16),
                   _buildTextField(
                     controller: _videoUrlController,
@@ -305,6 +318,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                     hint: 'https://example.com/video.mp4',
                     keyboardType: TextInputType.url,
                   ),
+                  _buildUploadButton(isVideo: true, controller: _videoUrlController),
 
                   const SizedBox(height: 32),
 
@@ -489,6 +503,81 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadMedia({
+    required TextEditingController controller,
+    required bool isVideo,
+  }) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: isVideo ? FileType.video : FileType.audio,
+      );
+      final path = result?.files.single.path;
+      if (path == null) return;
+      setState(() {
+        if (isVideo) {
+          _uploadingVideo = true;
+        } else {
+          _uploadingAudio = true;
+        }
+      });
+      final url = await _cloudinary.uploadHymnMedia(File(path));
+      if (!mounted) return;
+      setState(() => controller.text = url);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isVideo ? 'تم رفع الفيديو' : 'تم رفع الصوت'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('فشل الرفع: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _uploadingAudio = false;
+          _uploadingVideo = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildUploadButton({
+    required bool isVideo,
+    required TextEditingController controller,
+  }) {
+    final busy = isVideo ? _uploadingVideo : _uploadingAudio;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: OutlinedButton.icon(
+          onPressed: busy
+              ? null
+              : () =>
+                  _pickAndUploadMedia(controller: controller, isVideo: isVideo),
+          icon: busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(isVideo ? Icons.video_library : Icons.audiotrack),
+          label: Text(
+            busy
+                ? 'جاري الرفع...'
+                : (isVideo ? 'رفع فيديو من الجهاز' : 'رفع صوت من الجهاز'),
+          ),
+        ),
       ),
     );
   }

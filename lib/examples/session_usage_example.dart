@@ -199,7 +199,7 @@ class ApiService {
     }
 
     // Proceed with API call
-    print('Making API call...');
+    debugPrint('Making API call...');
     // Your API logic here
   }
 }

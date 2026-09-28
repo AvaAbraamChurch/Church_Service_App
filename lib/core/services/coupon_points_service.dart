@@ -4,6 +4,28 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
 
+/// Thrown when a manual coupon award would push a child over the weekly cap.
+class CouponWeeklyLimitException implements Exception {
+  final int cap;
+  final int alreadyGiven;
+  final int requested;
+  const CouponWeeklyLimitException({
+    required this.cap,
+    required this.alreadyGiven,
+    required this.requested,
+  });
+
+  /// Coupons still available to this child for the current week.
+  int get remaining {
+    final r = cap - alreadyGiven;
+    return r < 0 ? 0 : r;
+  }
+
+  @override
+  String toString() =>
+      'CouponWeeklyLimitException(cap: $cap, given: $alreadyGiven, requested: $requested)';
+}
+
 /// Coupon Points Service for managing user points (with offline support)
 class CouponPointsService {
   final FirebaseFirestore _firestore;
@@ -21,6 +43,41 @@ class CouponPointsService {
   /// Points calculation rules
   /// 1 point = $1.00 (points are the transaction currency)
   static const double POINTS_VALUE = 1.0; // Each point worth $1.00
+
+  /// Maximum NET manual attendance coupons a single child may receive per week
+  /// (week starts on Friday). Deductions offset additions, so removing points
+  /// frees the budget back up.
+  static const int weeklyManualCouponCap = 100;
+
+  /// Start of the current coupon week: most recent Friday at 00:00 local time.
+  static DateTime weekStartFriday([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final daysSinceFriday = (today.weekday - DateTime.friday + 7) % 7;
+    return today.subtract(Duration(days: daysSinceFriday));
+  }
+
+  /// Net manual points (additions minus deductions) a child has received since
+  /// the start of the current week. Used to enforce [weeklyManualCouponCap].
+  Future<int> weeklyNetManualPoints(String userId) async {
+    final weekStart = weekStartFriday();
+    final snap = await _firestore
+        .collection('pointsTransactions')
+        .where('userId', isEqualTo: userId)
+        .get();
+    int net = 0;
+    for (final doc in snap.docs) {
+      final data = doc.data();
+      final type = data['type'];
+      if (type != 'MANUAL_ADDITION' && type != 'MANUAL_DEDUCTION') continue;
+      final ts = data['createdAt'];
+      if (ts is! Timestamp) continue; // pending server timestamp -> skip
+      if (ts.toDate().isBefore(weekStart)) continue;
+      final pts = data['points'];
+      net += (pts is num) ? pts.toInt() : 0;
+    }
+    return net;
+  }
 
   /// Check if device is online
   Future<bool> _isOnline() async {
@@ -123,7 +180,8 @@ class CouponPointsService {
   }
 
   /// Add points to user (e.g., for completed orders) - with offline support
-  Future<void> addPoints(String userId, int points, {String? orderId}) async {
+  Future<void> addPoints(String userId, int points,
+      {String? orderId, String? reason}) async {
     final isOnline = await _isOnline();
 
     if (!isOnline) {
@@ -132,7 +190,7 @@ class CouponPointsService {
         userId: userId,
         points: points,
         type: 'ADDITION',
-        reason: orderId != null ? 'Order cashback' : 'Points addition',
+        reason: reason ?? (orderId != null ? 'Order cashback' : 'Points addition'),
         orderId: orderId,
       );
       return;
@@ -163,7 +221,7 @@ class CouponPointsService {
             'orderId': orderId,
             'points': points,
             'type': 'ADDITION',
-            'reason': 'Order cashback',
+            'reason': reason ?? 'Order cashback',
             'previousBalance': currentPoints,
             'newBalance': newPoints,
             'createdAt': FieldValue.serverTimestamp(),
@@ -176,7 +234,7 @@ class CouponPointsService {
         userId: userId,
         points: points,
         type: 'ADDITION',
-        reason: orderId != null ? 'Order cashback' : 'Points addition',
+        reason: reason ?? (orderId != null ? 'Order cashback' : 'Points addition'),
         orderId: orderId,
       );
     }
@@ -235,6 +293,26 @@ class CouponPointsService {
         adjustedBy: adjustedBy,
       );
       return;
+    }
+
+    // Enforce the weekly per-child cap on manual additions. Deductions never
+    // exceed it, so only positive awards are checked. If the cap query itself
+    // fails we proceed rather than block the servant.
+    if (pointsToAdjust > 0) {
+      try {
+        final alreadyGiven = await weeklyNetManualPoints(userId);
+        if (alreadyGiven + pointsToAdjust > weeklyManualCouponCap) {
+          throw CouponWeeklyLimitException(
+            cap: weeklyManualCouponCap,
+            alreadyGiven: alreadyGiven,
+            requested: pointsToAdjust,
+          );
+        }
+      } on CouponWeeklyLimitException {
+        rethrow;
+      } catch (_) {
+        // Couldn't verify the cap; allow the award to proceed.
+      }
     }
 
     try {

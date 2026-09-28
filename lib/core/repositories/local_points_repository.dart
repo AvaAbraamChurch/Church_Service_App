@@ -1,5 +1,6 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'package:flutter/foundation.dart';
 /// Local repository for managing pending points transactions when offline
 class LocalPointsRepository {
   static const String _boxName = 'pending_points';
@@ -68,7 +69,7 @@ class LocalPointsRepository {
           return dateA.compareTo(dateB); // Oldest first
         });
     } catch (e) {
-      print('Error getting pending points transactions: $e');
+      debugPrint('Error getting pending points transactions: $e');
       return [];
     }
   }
@@ -119,7 +120,7 @@ class LocalPointsRepository {
         await box.put(key, map);
       }
     } catch (e) {
-      print('Error incrementing retry count: $e');
+      debugPrint('Error incrementing retry count: $e');
     }
   }
 
@@ -253,7 +254,7 @@ class LocalPointsRepository {
 
       return deletedCount;
     } catch (e) {
-      print('Error deleting old pending points items: $e');
+      debugPrint('Error deleting old pending points items: $e');
       return 0;
     }
   }

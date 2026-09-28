@@ -11,6 +11,7 @@ class HymnModel {
   final String? copticLyrics;
   final String? audioUrl;
   final String? videoUrl;
+  final String? description;
   final String? occasion; // e.g., 'Sunday', 'Feast', 'Lent', etc.
   final List<String> userClasses; // User classes that can access this hymn
   final int order; // for ordering hymns
@@ -27,6 +28,7 @@ class HymnModel {
     this.copticLyrics,
     this.audioUrl,
     this.videoUrl,
+    this.description,
     this.occasion,
     this.userClasses = const [],
     this.order = 0,
@@ -47,6 +49,7 @@ class HymnModel {
       copticLyrics: data['copticLyrics'],
       audioUrl: data['audioUrl'],
       videoUrl: data['videoUrl'],
+      description: data['description'],
       occasion: data['occasion'],
       userClasses: data['userClasses'] != null
           ? List<String>.from(data['userClasses'] as List)
@@ -72,6 +75,7 @@ class HymnModel {
       'copticLyrics': copticLyrics,
       'audioUrl': audioUrl,
       'videoUrl': videoUrl,
+      'description': description,
       'occasion': occasion,
       'userClasses': userClasses,
       'order': order,
@@ -95,6 +99,7 @@ class HymnModel {
     String? copticLyrics,
     String? audioUrl,
     String? videoUrl,
+    String? description,
     String? occasion,
     List<String>? userClasses,
     int? order,
@@ -111,6 +116,7 @@ class HymnModel {
       copticLyrics: copticLyrics ?? this.copticLyrics,
       audioUrl: audioUrl ?? this.audioUrl,
       videoUrl: videoUrl ?? this.videoUrl,
+      description: description ?? this.description,
       occasion: occasion ?? this.occasion,
       userClasses: userClasses ?? this.userClasses,
       order: order ?? this.order,

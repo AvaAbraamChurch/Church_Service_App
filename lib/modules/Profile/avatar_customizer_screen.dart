@@ -51,7 +51,7 @@ class _AvatarCustomizerScreenState extends State<AvatarCustomizerScreen> {
       }
     } catch (e) {
       // ignore: avoid_print
-      print('Avatar init error: $e');
+      debugPrint('Avatar init error: $e');
       // Even if something goes wrong, ensure the screen becomes interactive
     } finally {
       if (mounted) setState(() => isLoading = false);

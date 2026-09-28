@@ -72,7 +72,7 @@ class VersionService {
     } catch (e) {
       // Silently fail if version check has issues
       // ignore: avoid_print
-      print('Version check error: $e');
+      debugPrint('Version check error: $e');
       return false;
     }
   }
@@ -215,7 +215,7 @@ class VersionService {
       }
     } catch (e) {
       // ignore: avoid_print
-      print('Error opening Google Play: $e');
+      debugPrint('Error opening Google Play: $e');
     }
   }
 

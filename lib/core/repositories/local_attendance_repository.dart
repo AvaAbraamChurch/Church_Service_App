@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
 
@@ -59,7 +60,7 @@ class LocalAttendanceRepository {
           return dateA.compareTo(dateB); // Oldest first
         });
     } catch (e) {
-      print('Error getting pending attendances: $e');
+      debugPrint('Error getting pending attendances: $e');
       return [];
     }
   }
@@ -110,7 +111,7 @@ class LocalAttendanceRepository {
         await box.put(key, map);
       }
     } catch (e) {
-      print('Error incrementing retry count: $e');
+      debugPrint('Error incrementing retry count: $e');
     }
   }
 
@@ -234,7 +235,7 @@ class LocalAttendanceRepository {
 
       return deletedCount;
     } catch (e) {
-      print('Error deleting old pending items: $e');
+      debugPrint('Error deleting old pending items: $e');
       return 0;
     }
   }

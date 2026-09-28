@@ -1,4 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../network/local/cache_helper.dart';
 
@@ -8,6 +10,13 @@ class AccountManagerService {
   static const String _activeAccountKey = 'active_account_id';
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  /// OS-backed encrypted storage (Keychain on iOS, EncryptedSharedPreferences
+  /// on Android) for account passwords. Plain SharedPreferences is NOT
+  /// encrypted, so credentials must never be written there.
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
+  static String _passwordKey(String userId) => 'account_pw_\$userId';
 
   /// Get all saved accounts
   Future<List<Map<String, dynamic>>> getSavedAccounts() async {
@@ -26,7 +35,7 @@ class AccountManagerService {
     } catch (e) {
       // Log error while retrieving saved accounts
       // ignore: avoid_print
-      print('AccountManagerService.getSavedAccounts error: $e');
+      debugPrint('AccountManagerService.getSavedAccounts error: $e');
       return [];
     }
   }
@@ -48,10 +57,13 @@ class AccountManagerService {
         (acc) => acc['userId'] == userId,
       );
 
+      // Password goes to encrypted secure storage, never to the
+      // SharedPreferences-backed accounts list.
+      await _secureStorage.write(key: _passwordKey(userId), value: password);
+
       final accountData = {
         'userId': userId,
         'email': email,
-        'password': password, // Encrypted in production
         'displayName': displayName,
         'photoUrl': photoUrl,
         'userType': userType,
@@ -85,9 +97,20 @@ class AccountManagerService {
         return false;
       }
 
-      // Get credentials before signing out
+      // Get credentials before signing out. Passwords live in secure
+      // storage; fall back to (and migrate) any legacy password written by
+      // older app versions into SharedPreferences.
       final email = account['email'] as String;
-      final password = account['password'] as String;
+      String? password = await _secureStorage.read(key: _passwordKey(userId));
+      if (password == null && account['password'] is String) {
+        password = account['password'] as String;
+        await _secureStorage.write(key: _passwordKey(userId), value: password);
+      }
+      if (password == null) {
+        // No stored credentials for this account; cannot switch silently.
+        return false;
+      }
+      account.remove('password');
 
       try {
         // Sign out current user
@@ -116,7 +139,7 @@ class AccountManagerService {
     } catch (e) {
       // Log error switching account
       // ignore: avoid_print
-      print('AccountManagerService.switchAccount error: $e');
+      debugPrint('AccountManagerService.switchAccount error: $e');
       return false;
     }
   }
@@ -127,6 +150,7 @@ class AccountManagerService {
       final accounts = await getSavedAccounts();
       accounts.removeWhere((acc) => acc['userId'] == userId);
 
+      await _secureStorage.delete(key: _passwordKey(userId));
       await CacheHelper.saveData(key: _accountsKey, value: accounts);
 
       // If removed account was active, clear active account
@@ -144,7 +168,7 @@ class AccountManagerService {
     } catch (e) {
       // Log error getting active account id
       // ignore: avoid_print
-      print('AccountManagerService.getActiveAccountId error: $e');
+      debugPrint('AccountManagerService.getActiveAccountId error: $e');
       return null;
     }
   }
@@ -177,6 +201,13 @@ class AccountManagerService {
   /// Clear all saved accounts (for logout all)
   Future<void> clearAllAccounts() async {
     try {
+      final accounts = await getSavedAccounts();
+      for (final acc in accounts) {
+        final id = acc['userId'];
+        if (id is String) {
+          await _secureStorage.delete(key: _passwordKey(id));
+        }
+      }
       await CacheHelper.removeData(key: _accountsKey);
       await CacheHelper.removeData(key: _activeAccountKey);
       await _auth.signOut();

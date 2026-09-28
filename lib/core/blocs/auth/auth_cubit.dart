@@ -1,37 +1,42 @@
+import 'dart:io';
+
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/services/account_manager_service.dart';
 import 'package:church/core/utils/error_handler.dart';
 import 'package:church/core/utils/userType_enum.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/widgets.dart';
-import 'dart:io';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../constants/strings.dart';
 import '../../repositories/auth_repository.dart';
 import '../../services/image_upload_service.dart';
 import 'auth_states.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-
   final AuthRepository _authRepository;
   final ImageUploadService _imageUploadService;
   final AccountManagerService _accountManager;
 
-  static AuthCubit get(BuildContext context) => BlocProvider.of<AuthCubit>(context);
+  static AuthCubit get(BuildContext context) =>
+      BlocProvider.of<AuthCubit>(context);
 
   AuthCubit({
     AuthRepository? authRepository,
     ImageUploadService? imageUploadService,
     AccountManagerService? accountManager,
   }) : _authRepository = authRepository ?? AuthRepository(),
-        _imageUploadService = imageUploadService ?? ImageUploadService(),
-        _accountManager = accountManager ?? AccountManagerService(),
-        super(AuthInitial());
+       _imageUploadService = imageUploadService ?? ImageUploadService(),
+       _accountManager = accountManager ?? AccountManagerService(),
+       super(AuthInitial());
 
   Future<void> logIn(String email, String password) async {
     emit(AuthLoading());
     try {
-      final user = await _authRepository.signInWithEmailAndPassword(email, password);
+      final user = await _authRepository.signInWithEmailAndPassword(
+        email,
+        password,
+      );
       if (user == null) {
         emit(AuthFailure(loginFailed));
       } else {
@@ -41,13 +46,23 @@ class AuthCubit extends Cubit<AuthState> {
         await _accountManager.saveAccount(
           userId: user.uid,
           email: email,
-          password: password, // TODO: Encrypt in production
+          password:
+              password, // Persisted via encrypted secure storage in AccountManagerService
           displayName: model.fullName,
           photoUrl: model.profileImageUrl,
           userType: model.userType.code,
         );
 
-        emit(AuthSuccess(model, user.uid, model.userType, model.userClass, model.gender, model.firstLogin));
+        emit(
+          AuthSuccess(
+            model,
+            user.uid,
+            model.userType,
+            model.userClass,
+            model.gender,
+            model.firstLogin,
+          ),
+        );
       }
     } catch (error) {
       final friendlyError = ErrorHandler.getAuthErrorMessage(error);
@@ -69,7 +84,9 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthLoading());
     try {
       await _authRepository.sendPasswordResetEmail(email);
-      emit(AuthPasswordResetEmailSent()); // or a specific state indicating email sent
+      emit(
+        AuthPasswordResetEmailSent(),
+      ); // or a specific state indicating email sent
     } catch (error) {
       final friendlyError = ErrorHandler.getAuthErrorMessage(error);
       emit(AuthFailure(friendlyError));
@@ -91,7 +108,11 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   // Sign up method - creates registration request instead of direct user creation
-  Future<void> signUp(String email, {Map<String, dynamic>? extraData, File? profileImage}) async {
+  Future<void> signUp(
+    String email, {
+    Map<String, dynamic>? extraData,
+    File? profileImage,
+  }) async {
     emit(AuthLoading());
     try {
       // Upload profile image to storage first
@@ -100,9 +121,12 @@ class AuthCubit extends Cubit<AuthState> {
         try {
           // Use email as identifier since user doesn't exist yet
           final tempId = email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-          profileImageUrl = await _imageUploadService.uploadProfileImage(profileImage, tempId);
+          profileImageUrl = await _imageUploadService.uploadProfileImage(
+            profileImage,
+            tempId,
+          );
         } catch (e) {
-          print('خطأ في رفع الصورة: $e');
+          debugPrint('خطأ في رفع الصورة: $e');
           emit(AuthFailure('فشل رفع الصورة. الرجاء المحاولة مرة أخرى.'));
           return;
         }
@@ -126,15 +150,16 @@ class AuthCubit extends Cubit<AuthState> {
       };
 
       // Create registration request in Firestore
-      final requestId = await _authRepository.createRegistrationRequest(requestData);
+      final requestId = await _authRepository.createRegistrationRequest(
+        requestData,
+      );
 
       // Emit success state with request ID
       emit(AuthRegistrationRequestSubmitted(requestId, email));
-
     } catch (error) {
       final friendlyError = ErrorHandler.getAuthErrorMessage(error);
       emit(AuthFailure(friendlyError));
-      print(error);
+      debugPrint(error as String?);
     }
   }
 
@@ -155,5 +180,4 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthFailure(friendlyError));
     }
   }
-
 }
