@@ -40,6 +40,28 @@ service cloud.firestore {
       );
     }
 
+    // Priest/admin or super servant (SS): not restricted to one family.
+    function isElevated() {
+      return isAdmin() || (currentUserExists() && currentUserData().userType == 'SS');
+    }
+
+    // A servant (SV) whose own family — class + gender — matches the
+    // userClass/userGender stamps on `d`. Docs without stamps (legacy) and
+    // servants without a class never match.
+    function isFamilyServantOf(d) {
+      return currentUserExists() && currentUserData().userType == 'SV'
+        && currentUserData().userClass is string && currentUserData().userClass.size() > 0
+        && d.get('userClass', null) == currentUserData().userClass
+        && d.get('userGender', null) == currentUserData().gender;
+    }
+
+    // Fixed ids of Bible-session / Bible-quiz rewards. These flows target
+    // several classes, so any staff member may credit (and transactionally
+    // check) a reward for a child outside their own family.
+    function isBibleRewardTxId(transactionId) {
+      return transactionId.matches('bibleSession_.*') || transactionId.matches('bibleQuiz_.*');
+    }
+
     // Servant/super-servant/priest allowed to manage weekly curriculum for
     // `className` — priests bypass the per-class check like everywhere else.
     function isCurriculumManagerFor(className) {
@@ -172,12 +194,13 @@ service cloud.firestore {
     }
 
     function canCreateOwnUser(userId) {
+      // .get() with defaults: a missing field must not throw (a throw = deny)
       return isSelf(userId)
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.isAdmin != true
-        && request.resource.data.storeAdmin != true
-        && (!request.resource.data.keys().hasAny(['couponPoints']) || request.resource.data.couponPoints == 0)
-        && request.resource.data.isActive != false;
+        && request.resource.data.get('email', '').lower() == request.auth.token.email.lower()
+        && request.resource.data.get('isAdmin', false) != true
+        && request.resource.data.get('storeAdmin', false) != true
+        && request.resource.data.get('couponPoints', 0) == 0
+        && request.resource.data.get('isActive', true) != false;
     }
 
     function isGroupMember(groupId) {
@@ -194,7 +217,10 @@ service cloud.firestore {
         && request.resource.data.isDefault == resource.data.isDefault
         && request.resource.data.userClass == resource.data.userClass
         && request.resource.data.memberIds.hasAll(resource.data.memberIds)
-        && request.resource.data.memberIds.hasAny([request.auth.uid]);
+        && request.resource.data.memberIds.hasAny([request.auth.uid])
+        // Members removed by a servant can't re-join themselves
+        && request.resource.data.get('removedMemberIds', []) == resource.data.get('removedMemberIds', [])
+        && !resource.data.get('removedMemberIds', []).hasAny([request.auth.uid]);
     }
 
     // -------------------- users --------------------
@@ -294,6 +320,97 @@ service cloud.firestore {
       allow update, delete: if isCurriculumManagerFor(resource.data.className);
     }
 
+    // -------------------- live Bible reading sessions --------------------
+    // Staff (PR/SS/SV) host sessions; children of the targeted classes join.
+    // Points for attending are credited by a staff device (staff may already
+    // update users.couponPoints / create pointsTransactions), so participants
+    // can only ever touch their own presence fields.
+    function bibleSessionData(sessionId) {
+      return get(/databases/$(database)/documents/bibleSessions/$(sessionId)).data;
+    }
+
+    function canJoinBibleSession(sessionId) {
+      return currentUserExists()
+        && bibleSessionData(sessionId).status == 'live'
+        && (
+          isChurchStaff() ||
+          bibleSessionData(sessionId).get('targetClasses', []).size() == 0 ||
+          bibleSessionData(sessionId).get('targetClasses', []).hasAny([currentUserData().get('userClass', '')])
+        );
+    }
+
+    match /bibleSessions/{sessionId} {
+      allow read: if signedIn();
+      allow create: if isChurchStaff() && request.resource.data.hostId == request.auth.uid;
+      allow update: if isChurchStaff();
+      allow delete: if isAdmin() || (isChurchStaff() && resource.data.hostId == request.auth.uid);
+
+      match /participants/{uid} {
+        allow read: if isSelf(uid) || isChurchStaff();
+        allow create: if isSelf(uid)
+          && canJoinBibleSession(sessionId)
+          && request.resource.data.get('pointsAwarded', false) == false
+          && !('awardedPoints' in request.resource.data)
+          && request.resource.data.get('userType', '') == currentUserData().get('userType', '');
+        allow update: if isChurchStaff() || (
+          isSelf(uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['active', 'lastSeenAt', 'leftAt'])
+        );
+        allow delete: if isChurchStaff();
+      }
+    }
+
+    // -------------------- Bible-study quizzes (QR) --------------------
+    // Staff (PR/SS/SV) create quizzes. The answer key and the secret code that
+    // is printed in the QR live in bibleQuizzes/{id}/private/key (staff only).
+    // A child submits ONCE, only while the quiz is open, only if their class
+    // is targeted, and only with the code from the printed QR. Grading and
+    // points are done by a staff device (like Bible-session attendance).
+    function bibleQuizData(quizId) {
+      return get(/databases/$(database)/documents/bibleQuizzes/$(quizId)).data;
+    }
+
+    function bibleQuizCode(quizId) {
+      return get(/databases/$(database)/documents/bibleQuizzes/$(quizId)/private/key).data.get('code', '');
+    }
+
+    function canSubmitBibleQuiz(quizId) {
+      return currentUserExists()
+        && bibleQuizData(quizId).get('isOpen', false) == true
+        && (
+          isChurchStaff() ||
+          bibleQuizData(quizId).get('targetClasses', []).size() == 0 ||
+          bibleQuizData(quizId).get('targetClasses', []).hasAny([currentUserData().get('userClass', '')])
+        )
+        && request.resource.data.keys().hasOnly(
+             ['name', 'userClass', 'userType', 'answers', 'code', 'graded', 'submittedAt'])
+        && request.resource.data.get('code', '') is string
+        && request.resource.data.get('code', '') != ''
+        && request.resource.data.get('code', '') == bibleQuizCode(quizId)
+        && request.resource.data.get('graded', false) == false
+        && request.resource.data.get('userType', '') == currentUserData().get('userType', '')
+        && request.resource.data.answers is list
+        && request.resource.data.answers.size() == bibleQuizData(quizId).get('questions', []).size();
+    }
+
+    match /bibleQuizzes/{quizId} {
+      allow read: if signedIn();
+      allow create: if isChurchStaff() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if isChurchStaff();
+
+      match /private/{docId} {
+        allow read, write: if isChurchStaff();
+      }
+
+      match /submissions/{uid} {
+        allow read: if isSelf(uid) || isChurchStaff();
+        // create only — a child can never change or redo their answers
+        allow create: if isSelf(uid) && canSubmitBibleQuiz(quizId);
+        allow update, delete: if isChurchStaff();
+      }
+    }
+
     // -------------------- store / orders --------------------
     match /orders/{orderId} {
       allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
@@ -301,10 +418,28 @@ service cloud.firestore {
       allow update, delete: if isStoreAdmin() || isAdmin();
     }
 
+    // Servants (SV) only see/write their own family (userClass + userGender
+    // stamps); owners read their own; SS/PR/admins see everything.
     match /pointsTransactions/{transactionId} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isChurchStaff() || isAdmin());
-      allow create: if isOwnCompetitionRewardTx(transactionId) || isChurchStaff() || isAdmin();
-      allow update, delete: if isChurchStaff() || isAdmin();
+      allow get: if (signedIn() && (
+          resource.data.userId == request.auth.uid ||
+          isElevated() ||
+          isFamilyServantOf(resource.data)
+        )) || (isChurchStaff() && isBibleRewardTxId(transactionId));
+      allow list: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isElevated() ||
+        isFamilyServantOf(resource.data)
+      );
+      allow create: if isOwnCompetitionRewardTx(transactionId)
+        || isElevated()
+        || isFamilyServantOf(request.resource.data)
+        || (isChurchStaff() && isBibleRewardTxId(transactionId))
+        // order refunds/charges: store admins act for any buyer
+        || (isStoreAdmin() && request.resource.data.get('orderId', null) is string);
+      allow update: if isElevated()
+        || (isFamilyServantOf(resource.data) && isFamilyServantOf(request.resource.data));
+      allow delete: if isElevated() || isFamilyServantOf(resource.data);
     }
 
     // -------------------- messaging --------------------
@@ -347,6 +482,7 @@ service cloud.firestore {
           (
             isGroupMember(groupId) &&
             request.resource.data.memberIds == resource.data.memberIds &&
+            request.resource.data.get('removedMemberIds', []) == resource.data.get('removedMemberIds', []) &&
             request.resource.data.groupName == resource.data.groupName &&
             request.resource.data.createdBy == resource.data.createdBy &&
             request.resource.data.isDefault == resource.data.isDefault &&
@@ -378,9 +514,18 @@ service cloud.firestore {
     }
 
     // -------------------- attendance / visits --------------------
+    // Servants (SV) only see/write their own family (userClass + userGender
+    // stamps); owners read their own; SS/PR/admins see everything.
     match /attendance/{attendanceId} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isChurchStaff() || isAdmin());
-      allow create, update, delete: if isChurchStaff() || isAdmin();
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isElevated() ||
+        isFamilyServantOf(resource.data)
+      );
+      allow create: if isElevated() || isFamilyServantOf(request.resource.data);
+      allow update: if isElevated()
+        || (isFamilyServantOf(resource.data) && isFamilyServantOf(request.resource.data));
+      allow delete: if isElevated() || isFamilyServantOf(resource.data);
     }
 
     match /attendance_requests/{requestId} {
@@ -389,9 +534,17 @@ service cloud.firestore {
       allow update, delete: if isChurchStaff() || isAdmin();
     }
 
+    // Same family scoping as attendance; the owner field is childId.
     match /visits/{visitId} {
-      allow read: if signedIn() && (resource.data.childId == request.auth.uid || isChurchStaff() || isAdmin());
-      allow create, update, delete: if isChurchStaff() || isAdmin();
+      allow read: if signedIn() && (
+        resource.data.childId == request.auth.uid ||
+        isElevated() ||
+        isFamilyServantOf(resource.data)
+      );
+      allow create: if isElevated() || isFamilyServantOf(request.resource.data);
+      allow update: if isElevated()
+        || (isFamilyServantOf(resource.data) && isFamilyServantOf(request.resource.data));
+      allow delete: if isElevated() || isFamilyServantOf(resource.data);
     }
 
     // -------------------- competitions results --------------------

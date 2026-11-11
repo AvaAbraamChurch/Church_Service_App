@@ -5,6 +5,7 @@ import 'package:church/core/utils/service_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Curriculum/child_lessons_screen.dart';
 import 'package:church/modules/Curriculum/weekly_lessons_screen.dart';
+import 'package:church/modules/Home/Bible/bible_home_screen.dart';
 import 'package:church/modules/Home/Hymns/hymns_screen.dart';
 import 'package:church/shared/widgets.dart';
 import 'package:conditional_builder_null_safety/conditional_builder_null_safety.dart';
@@ -13,12 +14,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/repositories/auth_repository.dart';
-import '../../core/styles/colors.dart';
 import '../../core/styles/app_dimens.dart';
+import '../../core/styles/colors.dart';
 import '../../core/utils/session_checker.dart';
 import '../../shared/avatar_display_widget.dart';
-import 'endrawer.dart';
 import '../../shared/brand_widgets.dart';
+import 'endrawer.dart';
 
 class HomeScreen extends StatefulWidget {
   final String userId; // Replace with actual user ID
@@ -88,8 +89,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                           fit: BoxFit.contain,
                         )
-                      : Icon(icon ?? Icons.star,
-                          color: Colors.white, size: 32),
+                      : Icon(icon ?? Icons.star, color: Colors.white, size: 32),
                 ),
                 const SizedBox(width: AppSpacing.lg),
                 // Text content
@@ -287,10 +287,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           final code = u.userType.code;
                                           final isStaff =
                                               code == UserType.priest.code ||
-                                                  code ==
-                                                      UserType
-                                                          .superServant.code ||
-                                                  code == UserType.servant.code;
+                                              code ==
+                                                  UserType.superServant.code ||
+                                              code == UserType.servant.code;
                                           if (isStaff) {
                                             navigateTo(
                                               context,
@@ -314,18 +313,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           navigateTo(context, HymnsScreen());
                                         },
                                       ),
-                                      // Coming soon — muted + badged.
+                                      // Live — offline Arabic Bible (St-Takla
+                                      // Van Dyck) with reader + advanced search.
                                       _buildActivityButton(
-                                        title: 'درس الكتاب',
-                                        subtitle: 'الخميس - الساعة ٦م',
-                                        svgAsset: 'assets/svg/book.svg',
+                                        title: 'الكتاب المقدس',
+                                        subtitle:
+                                            'الخميس - الساعة ٦م - اقرأ وابحث بالكلمة أو بالشاهد',
+                                        icon: Icons.menu_book_rounded,
                                         color: AppColors.primary,
-                                        comingSoon: true,
                                         onTap: () {
-                                          showComingSoonPopup(
+                                          navigateTo(
                                             context,
-                                            title: 'درس الكتاب',
-                                            icon: Icons.menu_book_rounded,
+                                            BibleHomeScreen(
+                                              user: cubit.currentUser,
+                                            ),
                                           );
                                         },
                                       ),
@@ -417,10 +418,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           const Text(
             'مرحبا بك',
-            style: TextStyle(
-              color: AppColors.textOnDarkMuted,
-              fontSize: 16,
-            ),
+            style: TextStyle(color: AppColors.textOnDarkMuted, fontSize: 16),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(

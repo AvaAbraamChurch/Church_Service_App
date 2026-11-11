@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/models/class_mapping/class_mapping_model.dart';
 import 'package:church/core/utils/classes_mapping.dart';
+import 'package:church/core/services/family_restamp_service.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/styles/colors.dart';
 
@@ -33,6 +34,7 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
         'userClass': newClass,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      await FamilyRestampService(firestore: _firestore).restampUsers([userId]);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -60,25 +62,13 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final querySnapshot = await _firestore
-          .collection('users')
-          .where('userClass', isEqualTo: targetClass)
-          .get();
-
-      final batch = _firestore.batch();
-      for (var doc in querySnapshot.docs) {
-        batch.update(doc.reference, {
-          'userClass': newClass,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      await batch.commit();
+      final movedCount = await FamilyRestampService(firestore: _firestore)
+          .renameClass(targetClass, newClass);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم تحديث ${querySnapshot.docs.length} مستخدم من ${CompetitionClassMapping.getClassName(targetClass)} إلى ${CompetitionClassMapping.getClassName(newClass)}'),
+            content: Text('تم تحديث $movedCount مستخدم من ${CompetitionClassMapping.getClassName(targetClass)} إلى ${CompetitionClassMapping.getClassName(newClass)}'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 3),
           ),

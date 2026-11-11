@@ -30,6 +30,11 @@ class AttendanceModel {
   final String? recordedBy;
   final DateTime createdAt;
 
+  /// Family of the child (class + gender), stamped at write time so rules can
+  /// restrict servants to their own family. Null on legacy documents.
+  final String? userClass;
+  final String? userGender;
+
   const AttendanceModel({
     required this.id,
     required this.userId,
@@ -43,6 +48,8 @@ class AttendanceModel {
     this.attendanceType,
     this.recordedBy,
     required this.createdAt,
+    this.userClass,
+    this.userGender,
   });
 
   AttendanceModel copyWith({
@@ -58,6 +65,8 @@ class AttendanceModel {
     String? attendanceType,
     String? recordedBy,
     DateTime? createdAt,
+    String? userClass,
+    String? userGender,
   }) {
     return AttendanceModel(
       id: id ?? this.id,
@@ -72,6 +81,8 @@ class AttendanceModel {
       attendanceType: attendanceType ?? this.attendanceType,
       recordedBy: recordedBy ?? this.recordedBy,
       createdAt: createdAt ?? this.createdAt,
+      userClass: userClass ?? this.userClass,
+      userGender: userGender ?? this.userGender,
     );
   }
 
@@ -89,6 +100,8 @@ class AttendanceModel {
       if (attendanceType != null) 'attendanceType': attendanceType,
       if (recordedBy != null) 'recordedBy': recordedBy,
       'createdAt': createdAt.toIso8601String(),
+      if (userClass != null) 'userClass': userClass,
+      if (userGender != null) 'userGender': userGender,
     };
   }
 
@@ -107,6 +120,8 @@ class AttendanceModel {
       attendanceType: data['attendanceType']?.toString(),
       recordedBy: data['recordedBy']?.toString(),
       createdAt: _parseDateTime(data['createdAt']) ?? DateTime.now(),
+      userClass: data['userClass']?.toString(),
+      userGender: data['userGender']?.toString(),
     );
   }
 
@@ -152,7 +167,9 @@ class AttendanceModel {
         other.notes == notes &&
         other.attendanceType == attendanceType &&
         other.recordedBy == recordedBy &&
-        other.createdAt == createdAt;
+        other.createdAt == createdAt &&
+        other.userClass == userClass &&
+        other.userGender == userGender;
   }
 
   @override
@@ -170,6 +187,8 @@ class AttendanceModel {
       attendanceType,
       recordedBy,
       createdAt,
+      userClass,
+      userGender,
     );
   }
 

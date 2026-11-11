@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'dart:async';
 
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
@@ -216,6 +217,7 @@ class _VisitSuperServantViewState extends State<VisitSuperServantView> {
       return;
     }
 
+    final childScope = FamilyScope.ofUser(selectedChild!);
     final visit = VisitModel(
       id: '',
       childId: selectedChild!.id,
@@ -228,6 +230,8 @@ class _VisitSuperServantViewState extends State<VisitSuperServantView> {
       notes: notesController.text.trim().isEmpty
           ? null
           : notesController.text.trim(),
+      userClass: childScope.userClass,
+      userGender: childScope.userGender,
     );
 
     try {
@@ -949,7 +953,7 @@ class _VisitSuperServantViewState extends State<VisitSuperServantView> {
 
   Widget _buildChildVisitsSection(UserModel child) {
     return StreamBuilder<List<VisitModel>>(
-      stream: widget.attendanceCubit.getVisitsForChild(child.id),
+      stream: widget.attendanceCubit.getVisitsForChild(child),
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return const SizedBox.shrink();

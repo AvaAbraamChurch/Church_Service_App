@@ -327,7 +327,6 @@ class AdminUserCubit extends Cubit<AdminUserState> {
   }
 
   /// Approve registration request
-  /// Note: This will log out the admin due to Firebase limitation
   Future<void> approveRegistrationRequest(
     String requestId,
     String adminId,
@@ -338,11 +337,8 @@ class AdminUserCubit extends Cubit<AdminUserState> {
         requestId,
         adminId,
       );
-      // Creating a user logs out the admin, so emit session lost state
-      _safeEmit(AdminSessionLost(
-        'ØªÙ… Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù… Ø¨Ù†Ø¬Ø§Ø­. ÙŠØ±Ø¬Ù‰ ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø¯Ø®ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰.',
-        temporaryPassword: temporaryPassword,
-      ));
+      // The admin stays signed in (account is created via a secondary app).
+      _safeEmit(AdminRequestApproved(requestId, temporaryPassword));
     } catch (e) {
       _safeEmit(AdminUserError(e.toString()));
     }

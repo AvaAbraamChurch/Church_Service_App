@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/utils/family_query.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
 
 /// Thrown when a manual coupon award would push a child over the weekly cap.
@@ -59,11 +61,17 @@ class CouponPointsService {
 
   /// Net manual points (additions minus deductions) a child has received since
   /// the start of the current week. Used to enforce [weeklyManualCouponCap].
-  Future<int> weeklyNetManualPoints(String userId) async {
+  ///
+  /// [scope] is the family of the child being read (not the viewer).
+  Future<int> weeklyNetManualPoints(
+    String userId, {
+    required FamilyScope scope,
+  }) async {
     final weekStart = weekStartFriday();
     final snap = await _firestore
         .collection('pointsTransactions')
         .where('userId', isEqualTo: userId)
+        .inFamily(scope)
         .get();
     int net = 0;
     for (final doc in snap.docs) {
@@ -164,6 +172,9 @@ class CouponPointsService {
           final transactionRef = _firestore.collection('pointsTransactions').doc();
           transaction.set(transactionRef, {
             'userId': userId,
+            ...FamilyScope.fromUserData(
+                    userDoc.data() as Map<String, dynamic>)
+                .stampFields,
             'orderId': orderId,
             'points': -points,
             'type': 'DEDUCTION',
@@ -218,6 +229,9 @@ class CouponPointsService {
           final transactionRef = _firestore.collection('pointsTransactions').doc();
           transaction.set(transactionRef, {
             'userId': userId,
+            ...FamilyScope.fromUserData(
+                    userDoc.data() as Map<String, dynamic>)
+                .stampFields,
             'orderId': orderId,
             'points': points,
             'type': 'ADDITION',
@@ -241,10 +255,14 @@ class CouponPointsService {
   }
 
   /// Get points transaction history
-  Stream<List<Map<String, dynamic>>> watchUserTransactions(String userId) {
+  Stream<List<Map<String, dynamic>>> watchUserTransactions(
+    String userId, {
+    required FamilyScope scope,
+  }) {
     return _firestore
         .collection('pointsTransactions')
         .where('userId', isEqualTo: userId)
+        .inFamily(scope)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) => snapshot.docs
@@ -300,7 +318,17 @@ class CouponPointsService {
     // fails we proceed rather than block the servant.
     if (pointsToAdjust > 0) {
       try {
-        final alreadyGiven = await weeklyNetManualPoints(userId);
+        // One read of the child's user doc to learn the family to scope by.
+        final childDoc =
+            await _firestore.collection('users').doc(userId).get();
+        final childData = childDoc.data();
+        if (childData == null) {
+          throw StateError('child not found; cannot scope the weekly cap');
+        }
+        final alreadyGiven = await weeklyNetManualPoints(
+          userId,
+          scope: FamilyScope.fromUserData(childData),
+        );
         if (alreadyGiven + pointsToAdjust > weeklyManualCouponCap) {
           throw CouponWeeklyLimitException(
             cap: weeklyManualCouponCap,
@@ -345,6 +373,8 @@ class CouponPointsService {
         final transactionRef = _firestore.collection('pointsTransactions').doc();
         transaction.set(transactionRef, {
           'userId': userId,
+          ...FamilyScope.fromUserData(userDoc.data() as Map<String, dynamic>)
+              .stampFields,
           'points': pointsToAdjust,
           'type': pointsToAdjust >= 0 ? 'MANUAL_ADDITION' : 'MANUAL_DEDUCTION',
           'reason': reason,
@@ -403,12 +433,14 @@ class CouponPointsService {
   /// Get user's points transaction history (paginated)
   Future<List<Map<String, dynamic>>> getUserTransactionHistory(
     String userId, {
+    required FamilyScope scope,
     int limit = 50,
   }) async {
     try {
       final snapshot = await _firestore
           .collection('pointsTransactions')
           .where('userId', isEqualTo: userId)
+          .inFamily(scope)
           .orderBy('createdAt', descending: true)
           .limit(limit)
           .get();

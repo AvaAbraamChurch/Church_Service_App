@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/services/family_restamp_service.dart';
 import 'package:church/core/models/registration_request_model.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/service_enum.dart';
@@ -8,6 +9,7 @@ import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/services/supabase_password_reset_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http; // 👈 Add this import for HTTP calls
 import 'dart:convert'; // 👈 Add this for JSON encoding
 
@@ -95,44 +97,90 @@ class AdminRepository {
 
   /// Create a new user (with authentication)
   ///
-  /// Creates a Firebase Auth account then writes the Firestore document.
-  /// If the Firestore write fails the Auth account is deleted (rollback) to
-  /// avoid orphaned auth-only users.
+  /// Uses a *secondary* Firebase app so creating the account does NOT sign the
+  /// admin out of the main app. The Firestore profile is written through the
+  /// secondary app as the new user (allowed by `canCreateOwnUser` in the
+  /// rules). If the Firestore write fails the Auth account is deleted
+  /// (rollback) to avoid orphaned auth-only users.
   Future<String> createUser({
     required String email,
     required String password,
     required Map<String, dynamic> userData,
   }) async {
-    // Note: createUserWithEmailAndPassword signs in the new user, logging out the admin.
-    final userCredential = await _auth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    final normalizedEmail = email.trim().toLowerCase();
+    // Empty values make firebase_auth throw a misleading "channel-error" on Android.
+    if (normalizedEmail.isEmpty) {
+      throw Exception('لا يوجد بريد إلكتروني في هذا الطلب');
+    }
+    if (password.isEmpty) {
+      throw Exception('كلمة المرور فارغة');
+    }
+
+    final secondaryApp = await _getSecondaryApp();
+    final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
+    final secondaryFirestore = FirebaseFirestore.instanceFor(app: secondaryApp);
+
+    final UserCredential userCredential;
+    try {
+      userCredential = await secondaryAuth.createUserWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      debugPrint('createUser auth failed: ${e.code} ${e.message}');
+      switch (e.code) {
+        case 'email-already-in-use':
+          throw Exception('هذا البريد الإلكتروني مستخدم بالفعل');
+        case 'invalid-email':
+          throw Exception('البريد الإلكتروني غير صالح: $normalizedEmail');
+        case 'weak-password':
+          throw Exception('كلمة المرور ضعيفة');
+        default:
+          rethrow;
+      }
+    }
 
     final userId = userCredential.user!.uid;
 
     try {
-      // Write Firestore document at users/{uid}
-      await _firestore.collection('users').doc(userId).set({
+      // Write Firestore document at users/{uid} as the new user
+      await secondaryFirestore.collection('users').doc(userId).set({
+        'isActive': true,
         ...userData,
         if (userData.containsKey('class') && !userData.containsKey('userClass'))
           'userClass': userData['class'],
-        'email': email,
+        'email': normalizedEmail,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (firestoreError) {
+      debugPrint('createUser Firestore write failed: $firestoreError');
       // Rollback: delete the Auth user so we don't leave an orphaned account
       try {
-        await _auth.currentUser?.delete();
+        await secondaryAuth.currentUser?.delete();
       } catch (_) { /* rollback best-effort */ }
       throw Exception('حدث خطأ أثناء حفظ بيانات المستخدم، يرجى المحاولة مجدداً');
+    } finally {
+      // Only the secondary app is signed out — the admin stays logged in.
+      try {
+        await secondaryAuth.signOut();
+      } catch (_) {}
     }
 
-    // Sign out the newly created user so admin can re-login
-    await _auth.signOut();
-
     return userId;
+  }
+
+  /// Lazily initialise (or reuse) a secondary Firebase app used only for
+  /// creating accounts on behalf of the admin.
+  Future<FirebaseApp> _getSecondaryApp() async {
+    const name = 'adminUserCreation';
+    for (final app in Firebase.apps) {
+      if (app.name == name) return app;
+    }
+    return Firebase.initializeApp(
+      name: name,
+      options: Firebase.app().options,
+    );
   }
 
   /// Update user data
@@ -144,10 +192,20 @@ class AdminRepository {
         normalizedData['userClass'] = normalizedData['class'];
         normalizedData.remove('class');
       }
-      await _firestore.collection('users').doc(userId).update({
+      final userRef = _firestore.collection('users').doc(userId);
+      final touchesFamily = normalizedData.containsKey('userClass') ||
+          normalizedData.containsKey('gender');
+      await userRef.update({
         ...normalizedData,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      // Restamp whenever the payload touches class/gender. It is idempotent
+      // (skips matching docs), so a retry after a failed restamp still heals
+      // history even though the user doc already holds the new values.
+      if (touchesFamily) {
+        await FamilyRestampService(firestore: _firestore)
+            .restampUsers([userId]);
+      }
     } catch (e) {
       throw Exception('Error updating user: $e');
     }
@@ -409,6 +467,7 @@ class AdminRepository {
           'isAdmin': false,
           'storeAdmin': false,
           'storeAdminClasses': <String>[],
+          'isActive': true,
         },
       );
 

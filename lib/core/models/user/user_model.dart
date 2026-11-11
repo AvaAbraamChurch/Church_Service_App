@@ -39,6 +39,11 @@ class UserModel {
   final double? longitude;
   final UserType userType;
   final Gender gender;
+
+  /// The raw `gender` value as stored (only set by [UserModel.fromMap]; never
+  /// written by [toMap]). [gender] falls back to Male when this is missing or
+  /// unparseable, so family scoping canonicalises this raw value instead.
+  final String? rawGender;
   final String userClass;
   final ServiceType serviceType;
   final String? profileImageUrl;
@@ -71,6 +76,7 @@ class UserModel {
     required this.email,
     required this.userType,
     required this.gender,
+    this.rawGender,
     required this.userClass,
     required this.serviceType,
     this.phoneNumber,
@@ -106,6 +112,7 @@ class UserModel {
     double? longitude,
     UserType? userType,
     Gender? gender,
+    String? rawGender,
     String? userClass,
     ServiceType? serviceType,
     String? profileImageUrl,
@@ -134,6 +141,8 @@ class UserModel {
       longitude: longitude ?? this.longitude,
       userType: userType ?? this.userType,
       gender: gender ?? this.gender,
+      // A new explicit gender supersedes the raw value read from the map.
+      rawGender: rawGender ?? (gender != null ? null : this.rawGender),
       userClass: userClass ?? this.userClass,
       serviceType: serviceType ?? this.serviceType,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
@@ -209,6 +218,7 @@ class UserModel {
       fcmToken: (data['fcm_token'] ?? data['fcmToken'])?.toString(),
       userType: userTypeFromJson(data['userType']),
       gender: genderFromJson(data['gender']),
+      rawGender: (data['gender'] ?? '').toString(), // '' = missing
       userClass: (data['userClass'] ?? data['class'] ?? '').toString(),
       serviceType: serviceTypeFromJson(data['serviceType']),
       couponPoints: (data['couponPoints'] ?? 0) as int,

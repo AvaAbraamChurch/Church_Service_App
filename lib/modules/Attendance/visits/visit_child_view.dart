@@ -82,7 +82,7 @@ class VisitChildView extends StatelessWidget {
 
           // Visits History
           StreamBuilder<List<VisitModel>>(
-            stream: attendanceCubit.getVisitsForChild(currentUser!.id),
+            stream: attendanceCubit.getVisitsForChild(currentUser!),
             builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return Center(

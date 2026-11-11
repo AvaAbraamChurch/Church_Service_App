@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
@@ -431,6 +432,7 @@ class _SuperServantViewState extends State<SuperServantView> {
 
       final list = attendanceMap.entries.map((e) {
         final user = selectedGroupUsers.firstWhere((u) => u.id == e.key);
+        final scope = FamilyScope.ofUser(user);
         return AttendanceModel(
           id: '',
           userId: user.id,
@@ -445,6 +447,8 @@ class _SuperServantViewState extends State<SuperServantView> {
               ? now
               : null,
           createdAt: now,
+          userClass: scope.userClass,
+          userGender: scope.userGender,
         );
       }).toList();
 

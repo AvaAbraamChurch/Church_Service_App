@@ -13,6 +13,7 @@ import '../../../core/services/hymn_download_service.dart';
 import '../../../core/services/hymns_service.dart';
 import '../../../core/styles/colors.dart';
 import 'add_hymn_screen.dart';
+import 'coptic_alphabet/coptic_alphabet_screen.dart';
 import 'edit_hymn_screen.dart';
 import 'hymn_video_player.dart';
 
@@ -168,13 +169,23 @@ class _HymnsScreenState extends State<HymnsScreen> {
           ? _hymnsService.getHymnsByUserClass(_currentUserClass!)
           : _hymnsService.getAllHymns(),
       builder: (context, snapshot) {
+        // The alphabet lesson is bundled with the app, so it stays
+        // reachable while hymns load, fail (offline) or are empty.
+        Widget withLesson(Widget child) => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+              children: [
+                _buildCopticLessonCard(),
+                const SizedBox(height: 48),
+                child,
+              ],
+            );
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
+          return withLesson(const Center(
             child: CircularProgressIndicator(color: Colors.white),
-          );
+          ));
         }
         if (snapshot.hasError) {
-          return const Center(
+          return withLesson(const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
@@ -183,7 +194,7 @@ class _HymnsScreenState extends State<HymnsScreen> {
                 style: TextStyle(color: Colors.white),
               ),
             ),
-          );
+          ));
         }
         final all = snapshot.data ?? [];
         final seen = <String>{};
@@ -194,7 +205,7 @@ class _HymnsScreenState extends State<HymnsScreen> {
           seen.add(id);
           unique.add(h);
         }
-        if (unique.isEmpty) return _buildEmptyLibrary();
+        if (unique.isEmpty) return withLesson(_buildEmptyLibrary());
 
         final groups = <String, List<HymnModel>>{};
         for (final h in unique) {
@@ -210,6 +221,7 @@ class _HymnsScreenState extends State<HymnsScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           children: [
+            _buildCopticLessonCard(),
             if (_currentUserClass != null) _buildClassFilterChip(),
             for (final entry in groups.entries) ...[
               _buildOccasionHeader(entry.key),
@@ -218,6 +230,75 @@ class _HymnsScreenState extends State<HymnsScreen> {
           ],
         );
       },
+    );
+  }
+
+  /// Entry point to the Coptic alphabet lesson.
+  Widget _buildCopticLessonCard() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CopticAlphabetScreen()),
+          ),
+          child: Ink(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              border:
+                  Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.accent.withValues(alpha: 0.22),
+                  teal900.withValues(alpha: 0.6),
+                ],
+              ),
+            ),
+            child: Row(
+              children: [
+                const Text(
+                  'Aa',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: _copticFontFamily,
+                    fontSize: 32,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'تعلّم الحروف القبطية',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '٣٢ حرفاً — الاسم والنطق وكلمة لكل حرف',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_left, color: AppColors.accent),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
@@ -249,6 +250,7 @@ class _PriestViewState extends State<PriestView> {
 
       final list = attendanceMap.entries.map((e) {
         final user = selectedGroupUsers.firstWhere((u) => u.id == e.key);
+        final scope = FamilyScope.ofUser(user);
         return AttendanceModel(
           id: '',
           userId: user.id,
@@ -263,6 +265,8 @@ class _PriestViewState extends State<PriestView> {
               ? now
               : null,
           createdAt: now,
+          userClass: scope.userClass,
+          userGender: scope.userGender,
         );
       }).toList();
 
@@ -1163,6 +1167,7 @@ class _AttendanceCard extends StatelessWidget {
                               PointsHistoryScreen(
                                 childId: user.id,
                                 childName: user.fullName,
+                                scope: FamilyScope.ofUser(user),
                               ),
                             ),
                             icon: const Icon(Icons.history, size: 20),

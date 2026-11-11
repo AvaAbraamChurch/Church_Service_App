@@ -1,4 +1,6 @@
 import 'package:church/core/models/attendance/attendance_model.dart';
+import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/utils/family_query.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -153,10 +155,16 @@ class AttendanceRepository {
   }
 
   /// Get attendance records for a specific user (stream)
-  Stream<List<AttendanceModel>> getAttendanceByUserIdStream(String userId) {
+  ///
+  /// [scope] is the family of the child being read (not the viewer).
+  Stream<List<AttendanceModel>> getAttendanceByUserIdStream(
+    String userId, {
+    required FamilyScope scope,
+  }) {
     return _firestore
         .collection(_collectionName)
         .where('userId', isEqualTo: userId)
+        .inFamily(scope)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => AttendanceModel.fromMap(doc.data(), id: doc.id))
@@ -164,11 +172,15 @@ class AttendanceRepository {
   }
 
   /// Get attendance records for a specific user (future)
-  Future<List<AttendanceModel>> getAttendanceByUserIdFuture(String userId) async {
+  Future<List<AttendanceModel>> getAttendanceByUserIdFuture(
+    String userId, {
+    required FamilyScope scope,
+  }) async {
     try {
       final snapshot = await _firestore
           .collection(_collectionName)
           .where('userId', isEqualTo: userId)
+          .inFamily(scope)
           .get();
 
       return snapshot.docs
@@ -238,7 +250,11 @@ class AttendanceRepository {
   }
 
   /// Check if attendance exists for a user on a specific date
-  Future<AttendanceModel?> getAttendanceByUserAndDate(String userId, DateTime date) async {
+  Future<AttendanceModel?> getAttendanceByUserAndDate(
+    String userId,
+    DateTime date, {
+    required FamilyScope scope,
+  }) async {
     try {
       final startOfDay = DateTime(date.year, date.month, date.day);
       final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59);
@@ -246,6 +262,7 @@ class AttendanceRepository {
       final snapshot = await _firestore
           .collection(_collectionName)
           .where('userId', isEqualTo: userId)
+          .inFamily(scope)
           .where('date', isGreaterThanOrEqualTo: startOfDay.toIso8601String())
           .where('date', isLessThanOrEqualTo: endOfDay.toIso8601String())
           .limit(1)

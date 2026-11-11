@@ -62,3 +62,4 @@ app.*.map.json
 /lib/admin/migration_screen.dart
 
 .env.supabase
+test/firestore_rules/node_modules

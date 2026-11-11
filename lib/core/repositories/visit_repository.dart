@@ -1,4 +1,6 @@
 import 'package:church/core/models/attendance/visit_model.dart';
+import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/utils/family_query.dart';
 import 'package:church/core/utils/visit_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -68,9 +70,13 @@ class VisitRepository {
   }
 
   /// Get visits by childId (stream) ordered by date desc
-  Stream<List<VisitModel>> getVisitsByChildIdStream(String childId) {
+  Stream<List<VisitModel>> getVisitsByChildIdStream(
+    String childId, {
+    required FamilyScope scope,
+  }) {
     return _col
         .where('childId', isEqualTo: childId)
+        .inFamily(scope)
         .snapshots()
         .map((snap) => snap.docs
             .map((d) => VisitModel.fromMap(d.data(), id: d.id))
@@ -78,10 +84,14 @@ class VisitRepository {
   }
 
   /// Get visits by childId (future)
-  Future<List<VisitModel>> getVisitsByChildIdFuture(String childId) async {
+  Future<List<VisitModel>> getVisitsByChildIdFuture(
+    String childId, {
+    required FamilyScope scope,
+  }) async {
     try {
       final snap = await _col
           .where('childId', isEqualTo: childId)
+          .inFamily(scope)
           .get();
       return snap.docs
           .map((d) => VisitModel.fromMap(d.data(), id: d.id))
@@ -108,6 +118,7 @@ class VisitRepository {
     required String childId,
     required DateTime date,
     required VisitType visitType,
+    required FamilyScope scope,
   }) async {
     try {
       final startOfDay = DateTime(date.year, date.month, date.day);
@@ -115,6 +126,7 @@ class VisitRepository {
 
       final snap = await _col
           .where('childId', isEqualTo: childId)
+          .inFamily(scope)
           .where('visitType', isEqualTo: visitType.toJson())
           .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
           .where('date', isLessThanOrEqualTo: Timestamp.fromDate(endOfDay))
@@ -131,12 +143,18 @@ class VisitRepository {
 
   /// Create or merge a visit: if a visit exists for same child/day/type,
   /// append servant(s) using arrayUnion; else create a new visit
-  Future<String> addOrMergeVisit(VisitModel visit) async {
+  ///
+  /// [scope] is the family of the child being visited.
+  Future<String> addOrMergeVisit(
+    VisitModel visit, {
+    required FamilyScope scope,
+  }) async {
     try {
       final existing = await getVisitForChildByDateAndType(
         childId: visit.childId,
         date: visit.date,
         visitType: visit.visitType,
+        scope: scope,
       );
 
       if (existing != null) {
@@ -147,6 +165,11 @@ class VisitRepository {
           // Optionally update childName/userType if changed
           'childName': visit.childName,
           'userType': userTypeToJson(visit.userType),
+          // Backfill the family stamp on legacy visits that lack it.
+          if (existing.userClass == null && visit.userClass != null)
+            'userClass': visit.userClass,
+          if (existing.userGender == null && visit.userGender != null)
+            'userGender': visit.userGender,
         });
         return existing.id;
       } else {

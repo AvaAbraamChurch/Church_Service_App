@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/family_scope.dart';
 
 import '../models/competitions/competition_model.dart';
 
@@ -547,6 +548,7 @@ class CompetitionsRepository {
       if (points > 0) {
         tx.set(txRef, {
           'userId': userId,
+          ...FamilyScope.fromUserData(userSnap.data()!).stampFields,
           'competitionId': competitionId,
           'orderId': resultRef.id,
           'points': points,

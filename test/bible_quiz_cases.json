@@ -1,0 +1,9 @@
+[
+ ["single","2","2",true],["single","1","2",false],["single","","2",false],
+ ["trueFalse","0","0",true],["trueFalse","1","0",false],
+ ["multi","2,0","0,2",true],["multi","0","0,2",false],["multi","0,1,2","0,2",false],["multi","2,0,0","0,2",true],
+ ["order","2,0,1","2,0,1",true],["order","0,2,1","2,0,1",false],
+ ["fill","أُورُشَلِيمَ","اورشليم",true],["fill","  اورشليم.  ","أورشليم",true],["fill","يوحنا","المعمدان\nيوحنا المعمدان",false],
+ ["fill","يوحنا المعمدان","المعمدان\nيوحنا  المعمدان",true],["fill","موسى","موسي",true],["fill","الخطيّة","الخطيه",true],
+ ["fill","Moses","moses",true],["fill","","اورشليم",false],["fill","بطرس","يوحنا",false],["fill","إبراهيم","ابراهيم",true]
+]

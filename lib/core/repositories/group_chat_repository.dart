@@ -55,9 +55,15 @@ class GroupChatRepository {
       // ← NEW: Populate with existing users of same class
       await _populateClassGroupMembers(groupId, userClass);
     } else {
-      // Ensure current user is member (idempotent)
+      // Ensure current user is member (idempotent) — unless a servant
+      // explicitly removed them from this class group.
       if (!existing.memberIds.contains(userId)) {
-        await addMembersToGroup(groupId, [userId]);
+        final raw = await _firestore.collection(_groupChatsCollection).doc(groupId).get();
+        final removed = List<String>.from(raw.data()?['removedMemberIds'] ?? const []);
+        if (removed.contains(userId)) return;
+        await _firestore.collection(_groupChatsCollection).doc(groupId).update({
+          'memberIds': FieldValue.arrayUnion([userId]),
+        });
       }
     }
   }
@@ -276,17 +282,22 @@ class GroupChatRepository {
     if (batchOps > 0) await batch.commit();
   }
 
-  // Add members to group (idempotent)
+  // Add members to group (idempotent) — staff action.
+  // Also clears them from removedMemberIds so auto class-groups keep them.
   Future<void> addMembersToGroup(String groupId, List<String> memberIds) async {
+    if (memberIds.isEmpty) return;
     await _firestore.collection(_groupChatsCollection).doc(groupId).update({
       'memberIds': FieldValue.arrayUnion(memberIds),
+      'removedMemberIds': FieldValue.arrayRemove(memberIds),
     });
   }
 
-  // Remove member from group
+  // Remove member from group — staff action.
+  // Recorded in removedMemberIds so ensureUserInClassGroup won't re-add them.
   Future<void> removeMemberFromGroup(String groupId, String memberId) async {
     await _firestore.collection(_groupChatsCollection).doc(groupId).update({
       'memberIds': FieldValue.arrayRemove([memberId]),
+      'removedMemberIds': FieldValue.arrayUnion([memberId]),
     });
   }
 

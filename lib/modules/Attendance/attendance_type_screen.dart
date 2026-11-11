@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
 import 'package:church/core/constants/functions.dart';
 import 'package:church/core/constants/strings.dart';
@@ -349,6 +350,7 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
       for (final e in _attendanceMap.entries) {
         if (!e.value) continue;
         final user = widget.cubit.users!.firstWhere((u) => u.id == e.key);
+        final scope = FamilyScope.ofUser(user);
 
         list.add(
           AttendanceModel(
@@ -361,6 +363,8 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
             status: AttendanceStatus.present,
             checkInTime: now,
             createdAt: now,
+            userClass: scope.userClass,
+            userGender: scope.userGender,
           ),
         );
 
@@ -792,6 +796,7 @@ class _ChildCard extends StatelessWidget {
                       PointsHistoryScreen(
                         childId: user.id,
                         childName: user.fullName,
+                        scope: FamilyScope.ofUser(user),
                       ),
                     ),
                     icon: Icon(

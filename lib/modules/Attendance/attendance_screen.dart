@@ -67,7 +67,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         genderToJson(widget.gender),
       );
     } else {
-      stream = cubit.getUserAttendanceHistory(widget.userId);
+      // The child's own family stamp scopes the history query, so wait for
+      // the user document first.
+      stream = cubit
+          .getCurrentUser(widget.userId)
+          .where((u) => u != null)
+          .take(1)
+          .asyncExpand((u) => cubit.getUserAttendanceHistory(u!));
     }
   }
 

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/family_scope.dart';
 import '../models/store/order_model.dart';
 
 /// Repository for managing orders with Firestore integration.
@@ -353,6 +354,9 @@ class OrderRepository {
         final trxRef = _firestore.collection('pointsTransactions').doc();
         tx.set(trxRef, {
           'userId': userId,
+          ...FamilyScope.fromUserData(
+                  userDoc!.data() as Map<String, dynamic>)
+              .stampFields,
           'orderId': order.id,
           'points': delta.abs(),
           'type': delta > 0 ? 'REFUND' : 'CHARGE',
@@ -444,6 +448,9 @@ class OrderRepository {
                     .doc();
                 transaction.set(transactionRef, {
                   'userId': userId,
+                  ...FamilyScope.fromUserData(
+                    userDoc.data() as Map<String, dynamic>,
+                  ).stampFields,
                   'orderId': orderId,
                   'points': pointsDeducted,
                   'type': 'REFUND',
@@ -509,6 +516,9 @@ class OrderRepository {
                     .doc();
                 batch.set(transactionRef, {
                   'userId': userId,
+                  ...FamilyScope.fromUserData(
+                    userDoc.data() as Map<String, dynamic>,
+                  ).stampFields,
                   'orderId': orderId,
                   'points': pointsDeducted,
                   'type': 'REFUND',

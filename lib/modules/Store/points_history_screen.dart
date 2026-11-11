@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/services/coupon_points_service.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,10 +14,14 @@ class PointsHistoryScreen extends StatelessWidget {
   final String childId;
   final String childName;
 
+  /// Family of the child whose history is shown.
+  final FamilyScope scope;
+
   PointsHistoryScreen({
     super.key,
     required this.childId,
     required this.childName,
+    required this.scope,
   });
 
   final CouponPointsService _pointsService = CouponPointsService();
@@ -59,7 +64,7 @@ class PointsHistoryScreen extends StatelessWidget {
         centerTitle: true,
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: _pointsService.watchUserTransactions(childId),
+        stream: _pointsService.watchUserTransactions(childId, scope: scope),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: teal100));

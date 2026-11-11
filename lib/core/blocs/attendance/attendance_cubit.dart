@@ -20,6 +20,8 @@ import 'package:church/core/models/attendance/attendance_request_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/utils/gender_enum.dart';
+import 'package:church/core/utils/family_stamp.dart';
+import 'package:church/core/models/family_scope.dart';
 
 class AttendanceCubit extends Cubit<AttendanceState> {
   final UsersRepository usersRepository;
@@ -63,6 +65,39 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   }
 
   static AttendanceCubit get(context) => BlocProvider.of(context);
+
+  /// Fills the child's family stamp on attendance built without it
+  /// (e.g. queued offline by an older build).
+  Future<AttendanceModel> _stamped(AttendanceModel a) => stampAttendanceIfMissing(
+        a,
+        cachedUsers: users,
+        loadUserData: usersRepository.getUserDataById,
+      );
+
+  /// Scope of the child an attendance record is about. Throws when the
+  /// stamp could not be resolved (e.g. offline with an uncached child) so the
+  /// caller falls back to its offline/retry path instead of an unscoped read.
+  FamilyScope _scopeOfAttendance(AttendanceModel a) {
+    final c = a.userClass, g = a.userGender;
+    if (c == null || g == null) {
+      throw StateError('Family of child ${a.userId} is unknown');
+    }
+    return FamilyScope(userClass: c, userGender: g);
+  }
+
+  FamilyScope _scopeOfVisit(VisitModel v) {
+    final c = v.userClass, g = v.userGender;
+    if (c == null || g == null) {
+      throw StateError('Family of child ${v.childId} is unknown');
+    }
+    return FamilyScope(userClass: c, userGender: g);
+  }
+
+  Future<VisitModel> _stampedVisit(VisitModel v) => stampVisitIfMissing(
+        v,
+        cachedUsers: users,
+        loadUserData: usersRepository.getUserDataById,
+      );
 
   // Getters for sync status
   bool get isSyncing => _isSyncing;
@@ -161,12 +196,13 @@ class AttendanceCubit extends Cubit<AttendanceState> {
       try {
         final payloadStr = row['payload'] as String;
         final decoded = jsonDecode(payloadStr) as Map<String, dynamic>;
-        final attendance = AttendanceModel.fromJson(decoded);
+        final attendance = await _stamped(AttendanceModel.fromJson(decoded));
 
         // Check if attendance already exists
         final existing = await attendanceRepository.getAttendanceByUserAndDate(
           attendance.userId,
           attendance.date,
+          scope: _scopeOfAttendance(attendance),
         );
 
         if (existing != null) {
@@ -232,6 +268,7 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   Future<String> takeAttendanceOfflineAware(AttendanceModel attendance) async {
     try {
       emit(takeAttendanceLoading());
+      attendance = await _stamped(attendance);
 
       final online = await _hasNetwork();
       if (!online) {
@@ -244,7 +281,8 @@ class AttendanceCubit extends Cubit<AttendanceState> {
       // Try online save
       try {
         final existingAttendance = await attendanceRepository
-            .getAttendanceByUserAndDate(attendance.userId, attendance.date);
+            .getAttendanceByUserAndDate(attendance.userId, attendance.date,
+                scope: _scopeOfAttendance(attendance));
 
         String docId;
         if (existingAttendance != null) {
@@ -275,6 +313,7 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   Future<BatchResult> batchTakeAttendance(List<AttendanceModel> attendanceList) async {
     try {
       emit(takeAttendanceLoading());
+      attendanceList = [for (final a in attendanceList) await _stamped(a)];
 
       final online = await _hasNetwork();
       if (!online) {
@@ -396,10 +435,10 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   }
 
   // Get Attendance History for a specific user
-  Stream<List<AttendanceModel>> getUserAttendanceHistory(String userId) {
+  Stream<List<AttendanceModel>> getUserAttendanceHistory(UserModel user) {
     emit(getUserAttendanceHistoryLoading());
     return attendanceRepository
-        .getAttendanceByUserIdStream(userId)
+        .getAttendanceByUserIdStream(user.id, scope: FamilyScope.ofUser(user))
         .map((history) {
       attendanceHistory = history;
       emit(getUserAttendanceHistorySuccess());
@@ -422,7 +461,11 @@ class AttendanceCubit extends Cubit<AttendanceState> {
         throw Exception('No network connection for visits');
       }
 
-      final id = await visitRepository.addOrMergeVisit(visit);
+      final stamped = await _stampedVisit(visit);
+      final id = await visitRepository.addOrMergeVisit(
+        stamped,
+        scope: _scopeOfVisit(stamped),
+      );
       emit(CreateVisitSuccess(id));
       return id;
     } catch (e) {
@@ -458,8 +501,11 @@ class AttendanceCubit extends Cubit<AttendanceState> {
     }
   }
 
-  Stream<List<VisitModel>> getVisitsForChild(String childId) {
-    return visitRepository.getVisitsByChildIdStream(childId);
+  Stream<List<VisitModel>> getVisitsForChild(UserModel child) {
+    return visitRepository.getVisitsByChildIdStream(
+      child.id,
+      scope: FamilyScope.ofUser(child),
+    );
   }
 
   // ==================== Utility Methods ====================
@@ -554,7 +600,7 @@ class AttendanceCubit extends Cubit<AttendanceState> {
         request.requestedDate.day,
       );
 
-      final attendance = AttendanceModel(
+      final attendance = await _stamped(AttendanceModel(
         id: '',
         userId: request.childId,
         userName: request.childName,
@@ -565,12 +611,13 @@ class AttendanceCubit extends Cubit<AttendanceState> {
         checkInTime: now,
         createdAt: now,
         recordedBy: currentUser!.id,
-      );
+      ));
 
       // Upsert attendance (existing per-day doc may already exist).
       final existing = await attendanceRepository.getAttendanceByUserAndDate(
         attendance.userId,
         attendance.date,
+        scope: _scopeOfAttendance(attendance),
       );
       String linkedId;
       if (existing != null) {

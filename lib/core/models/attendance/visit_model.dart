@@ -25,6 +25,10 @@ class VisitModel {
   final String? notes;
   final VisitType visitType;
 
+  /// Family of the child (class + gender), stamped at write time.
+  final String? userClass;
+  final String? userGender;
+
   const VisitModel({
     required this.id,
     required this.childId,
@@ -35,6 +39,8 @@ class VisitModel {
     required this.date,
     required this.visitType,
     this.notes,
+    this.userClass,
+    this.userGender,
   });
 
   VisitModel copyWith({
@@ -47,6 +53,8 @@ class VisitModel {
     DateTime? date,
     String? notes,
     VisitType? visitType,
+    String? userClass,
+    String? userGender,
   }) {
     return VisitModel(
       id: id ?? this.id,
@@ -58,6 +66,8 @@ class VisitModel {
       date: date ?? this.date,
       notes: notes ?? this.notes,
       visitType: visitType ?? this.visitType,
+      userClass: userClass ?? this.userClass,
+      userGender: userGender ?? this.userGender,
     );
   }
 
@@ -72,6 +82,8 @@ class VisitModel {
       'date': Timestamp.fromDate(date),
       if (notes != null && notes!.isNotEmpty) 'notes': notes,
       'visitType': visitType.toJson(), // Store as 'H' or 'P'
+      if (userClass != null) 'userClass': userClass,
+      if (userGender != null) 'userGender': userGender,
     };
   }
 
@@ -101,6 +113,8 @@ class VisitModel {
       date: _parseDate(data['date']) ?? DateTime.now(),
       notes: (data['notes'])?.toString(),
       visitType: VisitTypeExtension.fromJson(data['visitType']?.toString()),
+      userClass: data['userClass']?.toString(),
+      userGender: data['userGender']?.toString(),
     );
   }
 
@@ -153,7 +167,9 @@ class VisitModel {
         other.userType == userType &&
         other.date == date &&
         other.notes == notes &&
-        other.visitType == visitType;
+        other.visitType == visitType &&
+        other.userClass == userClass &&
+        other.userGender == userGender;
   }
 
   @override
@@ -167,6 +183,8 @@ class VisitModel {
         date,
         notes,
         visitType,
+        userClass,
+        userGender,
       );
 }
 

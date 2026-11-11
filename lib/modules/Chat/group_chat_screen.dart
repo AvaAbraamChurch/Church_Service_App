@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -12,6 +15,9 @@ import '../../core/styles/colors.dart';
 import '../../core/styles/themeScaffold.dart';
 import '../../core/utils/link_utils.dart';
 import '../../shared/avatar_display_widget.dart';
+import '../../core/services/message_service.dart';
+import '../../core/models/user/user_model.dart';
+import 'add_group_members_screen.dart';
 
 class GroupChatScreen extends StatefulWidget {
   final String groupId;
@@ -33,12 +39,35 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   String? _currentUserId;
+  UserModel? _currentUser;
+
+  /// Priests, super servants and servants (and admins) can add/remove members.
+  bool get _canManageMembers {
+    final user = _currentUser;
+    if (user == null) return false;
+    return user.isAdmin ||
+        user.userType == UserType.priest ||
+        user.userType == UserType.superServant ||
+        user.userType == UserType.servant;
+  }
 
   @override
   void initState() {
     super.initState();
     _currentUserId = FirebaseAuth.instance.currentUser?.uid;
     _markMessagesAsRead();
+    _loadCurrentUser();
+  }
+
+  Future<void> _loadCurrentUser() async {
+    final uid = _currentUserId;
+    if (uid == null) return;
+    try {
+      final user = await _usersRepository.getUserById(uid);
+      if (mounted) setState(() => _currentUser = user);
+    } catch (e) {
+      if (kDebugMode) debugPrint('⚠️ Could not load current user: $e');
+    }
   }
 
   @override
@@ -71,8 +100,21 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       seenBy: {_currentUserId!: true},
     );
 
-    _groupChatRepository.sendGroupMessage(message);
+    final messageText = message.text;
     _messageController.clear();
+
+    _groupChatRepository.sendGroupMessage(message).then((messageId) {
+      // Non-blocking push notification to the other group members
+      unawaited(_triggerGroupNotification(
+        messageId: messageId,
+        messagePreview: messageText,
+      ));
+    }).catchError((e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('فشل الإرسال: $e'), backgroundColor: Colors.red),
+      );
+    });
 
     Future.delayed(const Duration(milliseconds: 300), () {
       if (_scrollController.hasClients) {
@@ -83,6 +125,46 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         );
       }
     });
+  }
+
+  Future<void> _triggerGroupNotification({
+    required String messageId,
+    required String messagePreview,
+  }) async {
+    try {
+      final senderId = _currentUserId;
+      if (senderId == null) return;
+
+      final group = await _groupChatRepository.getGroupChatById(widget.groupId);
+      if (group == null) return;
+
+      final recipients =
+          group.memberIds.where((id) => id.isNotEmpty && id != senderId).toSet();
+      if (recipients.isEmpty) return;
+
+      final sender = await _usersRepository.getUserById(senderId);
+      final senderName = sender.fullName.isNotEmpty ? sender.fullName : 'مستخدم';
+
+      final notificationService = MessageService(
+        edgeFunctionUrl: const String.fromEnvironment(
+          'SUPABASE_MESSAGE_URL',
+          defaultValue: 'https://pfytemzrsgcptoxqywjs.supabase.co/functions/v1/on-new-message',
+        ),
+        internalKey: const String.fromEnvironment('INTERNAL_TRIGGER_KEY', defaultValue: ''),
+      );
+
+      await Future.wait(recipients.map((recipientId) =>
+          notificationService.notifyNewMessage(
+            recipientId: recipientId,
+            senderName: '$senderName • ${widget.groupName}',
+            messagePreview: messagePreview,
+            messageId: messageId,
+            conversationId: widget.groupId,
+          )));
+    } catch (e) {
+      if (kDebugMode) debugPrint('⚠️ Group notification failed: $e');
+      // Never throw - message already saved
+    }
   }
 
   void _copyMessageText(String text) {
@@ -295,15 +377,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                     }
                   },
                   itemBuilder: (context) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'view_members',
                       child: Row(
                         children: [
-                          Icon(Icons.people, color: teal300, size: 20),
-                          SizedBox(width: 12),
+                          const Icon(Icons.people, color: teal300, size: 20),
+                          const SizedBox(width: 12),
                           Text(
-                            'عرض الأعضاء',
-                            style: TextStyle(color: Colors.white, fontSize: 14),
+                            _canManageMembers ? 'إدارة الأعضاء' : 'عرض الأعضاء',
+                            style: const TextStyle(color: Colors.white, fontSize: 14),
                           ),
                         ],
                       ),
@@ -616,78 +698,199 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     return Colors.white.withValues(alpha: 0.5); // Only seen by sender
   }
 
-  void _showGroupMembers() async {
-    final group = await _groupChatRepository.getGroupChatById(widget.groupId);
-    if (group == null || !mounted) return;
-
+  void _showGroupMembers() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: sage900,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'أعضاء المجموعة (${group.memberIds.length})',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: group.memberIds.length,
-                  itemBuilder: (context, index) {
-                    final userId = group.memberIds[index];
-                    return FutureBuilder(
-                      future: _usersRepository.getUserById(userId),
-                      builder: (context, snapshot) {
-                        final user = snapshot.data;
-                        if (user == null) return const SizedBox.shrink();
+      builder: (sheetContext) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
+          ),
+          child: StreamBuilder<GroupChatModel?>(
+            stream: _groupChatRepository.getGroupChatByIdStream(widget.groupId),
+            builder: (context, snapshot) {
+              final group = snapshot.data;
+              if (group == null) {
+                return const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator(color: teal300)),
+                );
+              }
+              final canManage = _canManageMembers;
 
-                        return ListTile(
-                          leading: AvatarDisplayWidget(
-                            user: user,
-                            imageUrl: user.profileImageUrl,
-                            name: user.fullName,
-                            size: 40,
-                            showBorder: false,
-                          ),
-                          title: Text(
-                            user.fullName,
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          subtitle: Text(
-                            user.userType.label,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.6),
+              return Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'أعضاء المجموعة (${group.memberIds.length})',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        );
-                      },
-                    );
-                  },
+                        ),
+                        if (canManage)
+                          TextButton.icon(
+                            onPressed: () => _openAddMembers(group),
+                            icon: const Icon(Icons.person_add, color: teal300, size: 20),
+                            label: const Text(
+                              'إضافة',
+                              style: TextStyle(color: teal300, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (canManage && group.isDefault)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'ملاحظة: هذه مجموعة الفصل التلقائية، وقد يُعاد إضافة أعضاء الفصل تلقائياً.',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: group.memberIds.length,
+                        itemBuilder: (context, index) {
+                          final userId = group.memberIds[index];
+                          return FutureBuilder<UserModel>(
+                            key: ValueKey(userId),
+                            future: _usersRepository.getUserById(userId),
+                            builder: (context, snapshot) {
+                              final user = snapshot.data;
+                              if (user == null) return const SizedBox.shrink();
+                              final isMe = userId == _currentUserId;
+                              final isCreator = userId == group.createdBy;
+
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: AvatarDisplayWidget(
+                                  user: user,
+                                  imageUrl: user.profileImageUrl,
+                                  name: user.fullName,
+                                  size: 40,
+                                  showBorder: false,
+                                ),
+                                title: Text(
+                                  isMe ? '${user.fullName} (أنت)' : user.fullName,
+                                  style: const TextStyle(color: Colors.white),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  isCreator
+                                      ? '${user.userType.label} • منشئ المجموعة'
+                                      : user.userType.label,
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                                ),
+                                trailing: (canManage && !isMe)
+                                    ? IconButton(
+                                        tooltip: 'إزالة من المجموعة',
+                                        icon: const Icon(Icons.person_remove, color: red300),
+                                        onPressed: () => _confirmRemoveMember(user),
+                                      )
+                                    : null,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
         );
       },
     );
   }
 
+  Future<void> _openAddMembers(GroupChatModel group) async {
+    final currentUser = _currentUser;
+    if (currentUser == null) return;
 
+    final added = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddGroupMembersScreen(
+          groupId: widget.groupId,
+          groupName: widget.groupName,
+          currentUser: currentUser,
+          existingMemberIds: group.memberIds,
+        ),
+      ),
+    );
 
+    if (added != null && added > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تمت إضافة $added عضو'), backgroundColor: teal500),
+      );
+    }
+  }
 
+  Future<void> _confirmRemoveMember(UserModel user) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: sage900,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'إزالة عضو',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'هل تريد إزالة ${user.fullName} من المجموعة؟',
+          style: const TextStyle(color: Colors.white),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء', style: TextStyle(color: teal300)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: red500,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('إزالة'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await _groupChatRepository.removeMemberFromGroup(widget.groupId, user.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تمت إزالة ${user.fullName}'), backgroundColor: teal500),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل إزالة العضو: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
   void _showDeleteGroupDialog() {
     showDialog(

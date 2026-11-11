@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
 
 /// Service for syncing pending points transactions from local storage to Firestore
@@ -106,6 +107,8 @@ class PointsSyncService {
       final transactionRef = _firestore.collection('pointsTransactions').doc();
       firestoreTransaction.set(transactionRef, {
         'userId': userId,
+        ...FamilyScope.fromUserData(userDoc.data() as Map<String, dynamic>)
+            .stampFields,
         'orderId': orderId,
         'points': points,
         'type': type,

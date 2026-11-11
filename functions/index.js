@@ -281,11 +281,11 @@ exports.checkBirthdays = functions.pubsub
 
       console.log(`Checking birthdays for ${currentDay}/${currentMonth}`);
 
-      // Get all children (SS = Sunday School, CH = Child)
+      // Children only (CH). SS is a super servant, not a child.
       const usersSnapshot = await admin
         .firestore()
         .collection('users')
-        .where('userType', 'in', ['SS', 'CH'])
+        .where('userType', '==', 'CH')
         .get();
 
       if (usersSnapshot.empty) {
@@ -335,7 +335,7 @@ exports.checkBirthdays = functions.pubsub
       const servantsSnapshot = await admin
         .firestore()
         .collection('users')
-        .where('userType', 'in', ['SV', 'PR']) // SV = Servant, PR = Priest
+        .where('userType', 'in', ['SV', 'SS', 'PR']) // SV = Servant, SS = Super servant, PR = Priest
         .get();
 
       if (servantsSnapshot.empty) {
@@ -436,10 +436,10 @@ exports.sendBirthdayNotifications = functions.https.onCall(async (data, context)
     }
 
     const userType = userDoc.data().userType;
-    if (userType !== 'PR' && userType !== 'SV') {
+    if (userType !== 'PR' && userType !== 'SS' && userType !== 'SV') {
       throw new functions.https.HttpsError(
         'permission-denied',
-        'Only priests and servants can send birthday notifications.'
+        'Only priests, super servants and servants can send birthday notifications.'
       );
     }
 
@@ -451,7 +451,7 @@ exports.sendBirthdayNotifications = functions.https.onCall(async (data, context)
     const usersSnapshot = await admin
       .firestore()
       .collection('users')
-      .where('userType', 'in', ['SS', 'CH'])
+      .where('userType', '==', 'CH')
       .get();
 
     const birthdayUsers = [];
@@ -496,7 +496,7 @@ exports.sendBirthdayNotifications = functions.https.onCall(async (data, context)
     const servantsSnapshot = await admin
       .firestore()
       .collection('users')
-      .where('userType', 'in', ['SV', 'PR'])
+      .where('userType', 'in', ['SV', 'SS', 'PR'])
       .get();
 
     const tokens = [];

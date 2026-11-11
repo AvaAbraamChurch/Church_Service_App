@@ -1,3 +1,4 @@
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/constants/functions.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
@@ -424,6 +425,7 @@ class _ServantViewState extends State<ServantView>
 
           if (isPresent) {
             // Add attendance record
+            final scope = FamilyScope.ofUser(user);
             allAttendanceList.add(
               AttendanceModel(
                 id: '',
@@ -435,6 +437,8 @@ class _ServantViewState extends State<ServantView>
                 status: AttendanceStatus.present,
                 checkInTime: now,
                 createdAt: now,
+                userClass: scope.userClass,
+                userGender: scope.userGender,
               ),
             );
 
@@ -874,6 +878,7 @@ class _ServantViewState extends State<ServantView>
                                 PointsHistoryScreen(
                                   childId: user.id,
                                   childName: user.fullName,
+                                  scope: FamilyScope.ofUser(user),
                                 ),
                               ),
                               icon: Icon(

@@ -1,4 +1,5 @@
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/services/family_restamp_service.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -119,6 +120,12 @@ class UsersRepository {
         );
   }
 
+  /// Raw `users/{userId}` document data, or null when it does not exist.
+  Future<Map<String, dynamic>?> getUserDataById(String userId) async {
+    final doc = await _firestore.collection('users').doc(userId).get();
+    return doc.exists ? doc.data() : null;
+  }
+
   Future<UserModel> getUserById(String userId) async {
     try {
       final doc = await _firestore.collection('users').doc(userId).get();
@@ -188,6 +195,9 @@ class UsersRepository {
       }
       await batch.commit();
     }
+
+    // Re-stamp each moved child's history with his new family.
+    await FamilyRestampService(firestore: _firestore).restampUsers(userIds);
   }
 
 }
