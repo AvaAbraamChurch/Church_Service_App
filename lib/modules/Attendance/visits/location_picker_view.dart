@@ -2,8 +2,8 @@ import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/services/routing/visit_route_config.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -67,17 +67,18 @@ class _LocationPickerViewState extends State<LocationPickerView> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: Text('موقع منزل ${widget.child.fullName}'),
-        centerTitle: true,
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'موقع المنزل',
+        subtitle: widget.child.fullName,
+        icon: Icons.home_rounded,
       ),
       body: Column(
         children: [
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            color: Colors.white,
+            color: Stitch.card,
             child: Text(
               _picked == null
                   ? 'اضغط على الخريطة لتحديد موقع المنزل'
@@ -85,7 +86,7 @@ class _LocationPickerViewState extends State<LocationPickerView> {
                         '${_picked!.longitude.toStringAsFixed(5)}',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: AppColors.textOnLight,
+                color: Colors.white,
                 fontWeight: FontWeight.w600,
               ),
             ),

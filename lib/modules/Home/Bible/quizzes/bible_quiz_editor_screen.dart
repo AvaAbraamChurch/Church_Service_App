@@ -460,6 +460,7 @@ class _BibleQuizEditorScreenState extends State<BibleQuizEditorScreen> {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: teal600,
+                    foregroundColor: onColorFor(teal600),
                     padding: const EdgeInsets.symmetric(
                       vertical: AppSpacing.md,
                     ),

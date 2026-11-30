@@ -1,4 +1,4 @@
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../core/styles/colors.dart';
 import '../../core/services/birthday_notification_service.dart';
@@ -24,98 +24,26 @@ class _BirthdaysScreenState extends State<BirthdaysScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                brown300,
-                brown300.withValues(alpha: 0.8),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: brown300.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-        ),
-        leading: IconButton(
-          icon: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.arrow_back,
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.cake_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Text(
-              'أعياد الميلاد',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
-        ),
-        centerTitle: true,
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'أعياد الميلاد',
+        icon: Icons.cake_rounded,
         actions: [
-          IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
+          Material(
+            color: Stitch.card,
+            shape: const CircleBorder(),
+            child: IconButton(
+              icon: const Icon(
                 Icons.calendar_month_rounded,
                 color: Colors.white,
                 size: 20,
               ),
+              tooltip: 'اختر الشهر',
+              onPressed: () {
+                _showMonthFilterDialog();
+              },
             ),
-            onPressed: () {
-              _showMonthFilterDialog();
-            },
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(

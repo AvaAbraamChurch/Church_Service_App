@@ -51,11 +51,18 @@ class WeeklyLessonCubit extends Cubit<WeeklyLessonState> {
 
   // ==================== Upload + Generate ====================
 
-  Future<String?> uploadCurriculumPdf(File pdfFile, String className) async {
+  Future<String?> uploadCurriculumPdf(File pdfFile, String className) =>
+      uploadCurriculumPdfBytes(pdfFile.readAsBytesSync(), className);
+
+  /// Byte-based upload (web has no file paths).
+  Future<String?> uploadCurriculumPdfBytes(
+    List<int> bytes,
+    String className,
+  ) async {
     try {
       emit(UploadPdfLoading());
-      final url = await cloudinaryService.uploadCurriculumPdf(
-        pdfFile,
+      final url = await cloudinaryService.uploadCurriculumPdfBytes(
+        bytes,
         className,
       );
       emit(UploadPdfSuccess(url));

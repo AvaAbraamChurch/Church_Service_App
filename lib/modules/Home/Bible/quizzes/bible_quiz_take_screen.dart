@@ -1,4 +1,5 @@
 import 'package:church/core/models/bible/bible_quiz_model.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/bible_quiz_repository.dart';
 import 'package:church/core/styles/app_dimens.dart';
@@ -425,7 +426,10 @@ class _QuizFormState extends State<_QuizForm> {
                 const Spacer(),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: _last ? AppColors.success : teal600,
+                    backgroundColor:
+                        readableFilled(_last ? AppColors.success : teal600),
+                    foregroundColor: onColorFor(
+                        readableFilled(_last ? AppColors.success : teal600)),
                   ),
                   onPressed: _sending
                       ? null

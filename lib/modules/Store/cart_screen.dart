@@ -1,8 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/models/family_scope.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/store/order_model.dart';
@@ -101,11 +103,11 @@ class _CartScreenState extends State<CartScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: teal700,
+        backgroundColor: Stitch.ground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'تفريغ السلة',
-          style: TextStyle(color: teal100, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'هل أنت متأكد من تفريغ السلة؟',
@@ -114,7 +116,7 @@ class _CartScreenState extends State<CartScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('إلغاء', style: TextStyle(color: teal300)),
+            child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -123,8 +125,8 @@ class _CartScreenState extends State<CartScreen>
               _showSnackBar('تم تفريغ السلة');
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             child: Text('تأكيد'),
           ),
@@ -250,12 +252,10 @@ class _CartScreenState extends State<CartScreen>
         notes: _notesController.text.isEmpty ? null : _notesController.text,
         createdAt: DateTime.now(),
         metadata: {
-          // Stamp the buyer's class (and gender) onto the order so the admin
-          // orders tab can scope orders to a store admin's assigned classes
-          // (`storeAdminClasses`) without a per-order user lookup.
-          'userClass': (userData['userClass'] ?? userData['class'] ?? '')
-              .toString(),
-          'userGender': (userData['gender'] ?? '').toString(),
+          // Stamp the buyer's canonical family (trimmed class, 'M'/'F') so
+          // servants see (and the rules let them manage) their family's
+          // orders without a per-order user lookup.
+          ...FamilyScope.fromUserData(userData).stampFields,
           if (_isChild) 'paidWithPoints': true,
           if (_isChild) 'pointsDeducted': total.ceil(),
         },
@@ -320,27 +320,15 @@ class _CartScreenState extends State<CartScreen>
   Widget build(BuildContext context) {
     return Consumer<CartProvider>(
       builder: (context, cart, child) {
-        return ThemedScaffold(
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            leading: IconButton(
-              icon: Icon(Icons.arrow_back_ios, color: teal100),
-              onPressed: () => Navigator.pop(context),
-            ),
-            title: Text(
-              'السلة',
-              style: TextStyle(
-                color: teal100,
-                fontWeight: FontWeight.bold,
-                fontSize: 24,
-              ),
-            ),
-            centerTitle: true,
+        return StitchScaffold(
+          appBar: StitchPageHeader(
+            title: 'السلة',
+            subtitle: 'راجع طلبك قبل الشراء',
+            icon: Icons.shopping_cart_rounded,
             actions: [
               if (cart.isNotEmpty)
                 IconButton(
-                  icon: Icon(Icons.delete_outline, color: red500),
+                  icon: Icon(Icons.delete_outline, color: red300),
                   onPressed: _clearCart,
                   tooltip: 'تفريغ السلة',
                 ),
@@ -363,24 +351,24 @@ class _CartScreenState extends State<CartScreen>
           Container(
             padding: EdgeInsets.all(40),
             decoration: BoxDecoration(
-              color: teal700.withValues(alpha: 0.3),
+              color: Stitch.card,
               shape: BoxShape.circle,
               border: Border.all(
-                color: teal300.withValues(alpha: 0.3),
+                color: Colors.white.withValues(alpha: 0.12),
                 width: 2,
               ),
             ),
             child: Icon(
               Icons.shopping_cart_outlined,
               size: 100,
-              color: teal300.withValues(alpha: 0.5),
+              color: Stitch.inkMuted.withValues(alpha: 0.5),
             ),
           ),
           SizedBox(height: 24),
           Text(
             'السلة فارغة',
             style: TextStyle(
-              color: teal100,
+              color: Colors.white,
               fontSize: 24,
               fontWeight: FontWeight.bold,
             ),
@@ -450,9 +438,9 @@ class _CartScreenState extends State<CartScreen>
       child: Container(
         margin: EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-          color: teal700.withValues(alpha: 0.3),
+          color: Stitch.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: teal300.withValues(alpha: 0.3)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.1),
@@ -483,7 +471,7 @@ class _CartScreenState extends State<CartScreen>
                             return Center(
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: teal100,
+                                color: Colors.white,
                               ),
                             );
                           },
@@ -492,7 +480,7 @@ class _CartScreenState extends State<CartScreen>
                               child: Icon(
                                 Icons.shopping_bag_outlined,
                                 size: 40,
-                                color: teal100.withValues(alpha: 0.5),
+                                color: Colors.white.withValues(alpha: 0.5),
                               ),
                             );
                           },
@@ -502,7 +490,7 @@ class _CartScreenState extends State<CartScreen>
                         child: Icon(
                           Icons.shopping_bag_outlined,
                           size: 40,
-                          color: teal100.withValues(alpha: 0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                         ),
                       ),
               ),
@@ -516,7 +504,7 @@ class _CartScreenState extends State<CartScreen>
                     Text(
                       item.product.title,
                       style: TextStyle(
-                        color: teal100,
+                        color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
@@ -527,7 +515,7 @@ class _CartScreenState extends State<CartScreen>
                     if (item.product.category != null)
                       Text(
                         item.product.category!,
-                        style: TextStyle(color: teal300, fontSize: 12),
+                        style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                       ),
                     SizedBox(height: 8),
                     Row(
@@ -536,7 +524,7 @@ class _CartScreenState extends State<CartScreen>
                           Text(
                             '\$${item.product.price.toStringAsFixed(2)}',
                             style: TextStyle(
-                              color: teal300.withValues(alpha: 0.6),
+                              color: Stitch.inkMuted.withValues(alpha: 0.6),
                               fontSize: 14,
                               decoration: TextDecoration.lineThrough,
                             ),
@@ -573,7 +561,7 @@ class _CartScreenState extends State<CartScreen>
       decoration: BoxDecoration(
         color: teal500.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: teal300.withValues(alpha: 0.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -589,7 +577,7 @@ class _CartScreenState extends State<CartScreen>
             child: Text(
               '${item.quantity}',
               style: TextStyle(
-                color: teal100,
+                color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
@@ -666,7 +654,7 @@ class _CartScreenState extends State<CartScreen>
                           SizedBox(width: 8),
                           Text(
                             'نقاطك المتوفرة',
-                            style: TextStyle(color: teal100, fontSize: 14),
+                            style: TextStyle(color: Colors.white, fontSize: 14),
                           ),
                         ],
                       ),
@@ -689,7 +677,7 @@ class _CartScreenState extends State<CartScreen>
                 _buildSummaryRow('الخصم', -cart.discount, isDiscount: true),
               ],
               SizedBox(height: 16),
-              Divider(color: teal300.withValues(alpha: 0.3), thickness: 1),
+              Divider(color: Colors.white.withValues(alpha: 0.12), thickness: 1),
               SizedBox(height: 16),
               // Total
               Row(
@@ -698,7 +686,7 @@ class _CartScreenState extends State<CartScreen>
                   Text(
                     _isChild ? 'المطلوب (نقاط)' : 'الإجمالي',
                     style: TextStyle(
-                      color: teal100,
+                      color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -779,7 +767,7 @@ class _CartScreenState extends State<CartScreen>
                       ? []
                       : [
                           BoxShadow(
-                            color: teal100.withValues(alpha: 0.4),
+                            color: Colors.white.withValues(alpha: 0.4),
                             blurRadius: 20,
                             offset: Offset(0, 8),
                             spreadRadius: 2,
@@ -871,7 +859,7 @@ class _CartScreenState extends State<CartScreen>
               color: teal700,
               borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               border: Border.all(
-                color: teal300.withValues(alpha: 0.3),
+                color: Colors.white.withValues(alpha: 0.12),
                 width: 2,
               ),
             ),
@@ -883,7 +871,7 @@ class _CartScreenState extends State<CartScreen>
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: teal300,
+                    color: Stitch.inkMuted,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -892,7 +880,7 @@ class _CartScreenState extends State<CartScreen>
                 Text(
                   'إتمام الشراء',
                   style: TextStyle(
-                    color: teal100,
+                    color: Colors.white,
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
@@ -932,7 +920,7 @@ class _CartScreenState extends State<CartScreen>
                                         Text(
                                           '\$${item.totalPrice.toStringAsFixed(2)}',
                                           style: TextStyle(
-                                            color: teal100,
+                                            color: Colors.white,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -940,7 +928,7 @@ class _CartScreenState extends State<CartScreen>
                                     ),
                                   ),
                                 ),
-                                Divider(color: teal300.withValues(alpha: 0.3)),
+                                Divider(color: Colors.white.withValues(alpha: 0.12)),
                                 SizedBox(height: 8),
                                 if (cart.discount > 0) ...[
                                   Row(
@@ -954,7 +942,7 @@ class _CartScreenState extends State<CartScreen>
                                       Text(
                                         '\$${(cart.subtotal + cart.discount).toStringAsFixed(2)}',
                                         style: TextStyle(
-                                          color: teal100,
+                                          color: Colors.white,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
@@ -987,7 +975,7 @@ class _CartScreenState extends State<CartScreen>
                                     Text(
                                       'الإجمالي',
                                       style: TextStyle(
-                                        color: teal100,
+                                        color: Colors.white,
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -995,7 +983,7 @@ class _CartScreenState extends State<CartScreen>
                                     Text(
                                       '\$${cart.total.toStringAsFixed(2)}',
                                       style: TextStyle(
-                                        color: teal100,
+                                        color: Colors.white,
                                         fontSize: 20,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -1019,26 +1007,26 @@ class _CartScreenState extends State<CartScreen>
                                 hintStyle: TextStyle(color: Colors.white60),
                                 prefixIcon: Padding(
                                   padding: EdgeInsets.only(bottom: 48),
-                                  child: Icon(Icons.note, color: teal300),
+                                  child: Icon(Icons.note, color: Stitch.inkMuted),
                                 ),
                                 filled: true,
                                 fillColor: teal500.withValues(alpha: 0.1),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(15),
                                   borderSide: BorderSide(
-                                    color: teal300.withValues(alpha: 0.3),
+                                    color: Colors.white.withValues(alpha: 0.12),
                                   ),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(15),
                                   borderSide: BorderSide(
-                                    color: teal300.withValues(alpha: 0.3),
+                                    color: Colors.white.withValues(alpha: 0.12),
                                   ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(15),
                                   borderSide: BorderSide(
-                                    color: teal100,
+                                    color: Colors.white,
                                     width: 2,
                                   ),
                                 ),
@@ -1119,7 +1107,7 @@ class _CartScreenState extends State<CartScreen>
                                   ? []
                                   : [
                                       BoxShadow(
-                                        color: teal100.withValues(alpha: 0.4),
+                                        color: Colors.white.withValues(alpha: 0.4),
                                         blurRadius: 15,
                                         offset: Offset(0, 5),
                                       ),
@@ -1205,19 +1193,19 @@ class _CartScreenState extends State<CartScreen>
       decoration: BoxDecoration(
         color: teal500.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: teal300.withValues(alpha: 0.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: teal100, size: 24),
+              Icon(icon, color: Colors.white, size: 24),
               SizedBox(width: 12),
               Text(
                 title,
                 style: TextStyle(
-                  color: teal100,
+                  color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1242,7 +1230,7 @@ class _CartScreenState extends State<CartScreen>
           decoration: BoxDecoration(
             color: teal700,
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: teal300.withValues(alpha: 0.3), width: 2),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 2),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1250,20 +1238,20 @@ class _CartScreenState extends State<CartScreen>
               Container(
                 padding: EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: teal100.withValues(alpha: 0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.check_circle_outline,
                   size: 80,
-                  color: teal100,
+                  color: Colors.white,
                 ),
               ),
               SizedBox(height: 24),
               Text(
                 'تم الطلب بنجاح!',
                 style: TextStyle(
-                  color: teal100,
+                  color: Colors.white,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                 ),

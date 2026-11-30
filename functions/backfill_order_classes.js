@@ -1,11 +1,18 @@
 /**
- * One-shot backfill: stamp each existing order with its buyer's class (and
- * gender) into `metadata`, so the admin orders tab can scope orders to a
- * store admin's assigned classes (`storeAdminClasses`).
+ * Idempotent backfill: make every order's `metadata.userClass` /
+ * `metadata.userGender` equal the buyer's CURRENT canonical family (trimmed
+ * class, 'M'/'F'), so servants only see (and the rules only allow them to
+ * touch) their own family's orders. Same semantics as
+ * `FamilyRestampService`: orders follow the buyer's current family.
  *
- * New orders already carry `metadata.userClass` / `metadata.userGender`
- * (see lib/modules/Store/cart_screen.dart). This backfills the older ones by
- * looking up each order's buyer in the `users` collection.
+ * Existing stamps are rewritten when either field differs from canonical
+ * (raw 'male' / 'ذكر', untrimmed class, stale family). Buyers that are
+ * deleted or have no class: an existing stamp is cleaned in place (class
+ * trimmed, gender canonicalised) and the orders are reported.
+ *
+ * PREREQUISITE: `node functions/backfill_family_stamps.js --users` must have
+ * run first (normalised users docs). Safe to re-run (e.g. after the app
+ * release, to catch orders written by old builds).
  *
  * Run from the repo root:
  *   node functions/backfill_order_classes.js
@@ -16,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
+const { planOrderUpdates } = require('./lib/family_stamp');
 
 const DRY_RUN = process.argv.includes('--dry-run');
 
@@ -51,67 +59,48 @@ async function main() {
   const ordersSnap = await db.collection('orders').get();
   console.log(`Found ${ordersSnap.size} orders.`);
 
-  const userCache = new Map();
-  async function classForUser(userId) {
-    if (!userId) return null;
-    if (userCache.has(userId)) return userCache.get(userId);
-    const doc = await db.collection('users').doc(userId).get();
-    const data = doc.exists ? doc.data() : {};
-    const info = {
-      userClass: ((data.userClass ?? data.class ?? '') + '').trim(),
-      userGender: ((data.gender ?? '') + '').trim(),
-    };
-    userCache.set(userId, info);
-    return info;
-  }
+  const usersSnap = await db.collection('users').get();
+  const usersById = new Map(usersSnap.docs.map((d) => [d.id, d.data()]));
+  console.log(`Loaded ${usersById.size} users.`);
 
-  let updated = 0;
-  let skipped = 0;
+  const docs = ordersSnap.docs.map((d) => ({ id: d.id, data: d.data() }));
+  const plan = planOrderUpdates(docs, usersById);
+  const writes = [...plan.updates, ...plan.cleanups];
+
   let batch = db.batch();
   let inBatch = 0;
-
-  for (const doc of ordersSnap.docs) {
-    const order = doc.data();
-    const meta = order.metadata || {};
-
-    // Skip orders that already have a class stamped.
-    if (meta.userClass && (meta.userClass + '').trim().length > 0) {
-      skipped++;
-      continue;
-    }
-
-    const info = await classForUser(order.userId);
-    if (!info || !info.userClass) {
-      skipped++;
-      continue; // buyer missing or has no class — leave as-is
-    }
-
-    if (DRY_RUN) {
-      updated++;
-      continue;
-    }
-
-    batch.update(doc.ref, {
-      'metadata.userClass': info.userClass,
-      'metadata.userGender': info.userGender,
-    });
-    inBatch++;
-    updated++;
-    if (inBatch >= 400) {
-      await batch.commit();
-      console.log(`  committed ${updated}`);
-      batch = db.batch();
-      inBatch = 0;
+  let written = 0;
+  for (const w of writes) {
+    if (!DRY_RUN) {
+      batch.update(db.collection('orders').doc(w.id), {
+        'metadata.userClass': w.userClass,
+        'metadata.userGender': w.userGender,
+      });
+      inBatch++;
+      if (inBatch >= 400) {
+        await batch.commit();
+        written += inBatch;
+        console.log(`  committed ${written}`);
+        batch = db.batch();
+        inBatch = 0;
+      }
     }
   }
-
   if (!DRY_RUN && inBatch > 0) {
     await batch.commit();
+    written += inBatch;
   }
 
   console.log(
-    `\n${DRY_RUN ? '[DRY RUN] Would update' : 'Updated'} ${updated} orders; skipped ${skipped} (already stamped, or buyer/class missing).`
+    `\n${DRY_RUN ? '[DRY RUN] Would update' : 'Updated'} ${DRY_RUN ? writes.length : written} orders ` +
+      `(${plan.updates.length} restamped, ${plan.cleanups.length} cleaned in place); ` +
+      `${plan.alreadyOk} already canonical.`
   );
+  console.log(`Orphan buyers: ${plan.orphans}; buyers without class: ${plan.noClass}.`);
+  if (plan.unstampedIds.length) {
+    console.log(`Orders with NO usable stamp (hidden from servants): ${plan.unstampedIds.length}`);
+    console.log(plan.unstampedIds.join('\n'));
+  }
 }
 
 main()

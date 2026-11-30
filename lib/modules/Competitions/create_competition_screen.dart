@@ -1,15 +1,20 @@
 import 'dart:io';
+import 'package:church/core/styles/colors.dart';
 
 import 'package:church/core/blocs/competitions/competitions_cubit.dart';
 import 'package:church/core/blocs/competitions/competitions_states.dart';
 import 'package:church/core/models/competitions/competition_model.dart';
 import 'package:church/core/repositories/competitions_repository.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
+
+/// Success-green filled-button background that is readable with white text.
+final Color _successGreen = readableFilled(const Color(0xFF43A047));
 
 class CreateCompetitionScreen extends StatefulWidget {
   const CreateCompetitionScreen({super.key});
@@ -1047,10 +1052,9 @@ class _CreateCompetitionScreenState extends State<CreateCompetitionScreen> {
                                              'اختر الكل',
                                              style: TextStyle(fontFamily: 'Alexandria'),
                                            ),
-                                           style: OutlinedButton.styleFrom(
-                                             padding: const EdgeInsets.symmetric(
-                                               horizontal: 8,
-                                               vertical: 8,
+                                           style: onDarkOutlinedButtonStyle.copyWith(
+                                             padding: const WidgetStatePropertyAll(
+                                               EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                                              ),
                                            ),
                                          ),
@@ -1068,10 +1072,9 @@ class _CreateCompetitionScreenState extends State<CreateCompetitionScreen> {
                                              'إلغاء',
                                              style: TextStyle(fontFamily: 'Alexandria'),
                                            ),
-                                           style: OutlinedButton.styleFrom(
-                                             padding: const EdgeInsets.symmetric(
-                                               horizontal: 8,
-                                               vertical: 8,
+                                           style: onDarkOutlinedButtonStyle.copyWith(
+                                             padding: const WidgetStatePropertyAll(
+                                               EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                                              ),
                                            ),
                                          ),
@@ -1135,8 +1138,8 @@ class _CreateCompetitionScreenState extends State<CreateCompetitionScreen> {
                             icon: const Icon(Icons.add),
                             label: const Text('إضافة سؤال'),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green[600],
-                              foregroundColor: Colors.white,
+                              backgroundColor: _successGreen,
+                              foregroundColor: onColorFor(_successGreen),
                             ),
                           ),
                         ),
@@ -1224,8 +1227,8 @@ class _CreateCompetitionScreenState extends State<CreateCompetitionScreen> {
                     ElevatedButton(
                       onPressed: isLoading ? null : _createCompetition,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green[600],
-                        foregroundColor: Colors.white,
+                        backgroundColor: _successGreen,
+                        foregroundColor: onColorFor(_successGreen),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -1866,7 +1869,7 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
                                   icon: const Icon(Icons.add_photo_alternate),
                                   label: const Text('اختر صورة السؤال'),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.green[600],
+                                    foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                                   ),
                                 ),
                             ],
@@ -2065,6 +2068,7 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
                                                     style: IconButton.styleFrom(
                                                       backgroundColor:
                                                           Colors.white,
+                                                      foregroundColor: onColorFor(Colors.white),
                                                       padding:
                                                           const EdgeInsets.all(
                                                             4,
@@ -2097,8 +2101,7 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
                                                 style: TextStyle(fontSize: 12),
                                               ),
                                               style: OutlinedButton.styleFrom(
-                                                foregroundColor:
-                                                    Colors.green[600],
+                                                foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                                                 padding:
                                                     const EdgeInsets.symmetric(
                                                       vertical: 8,
@@ -2123,7 +2126,7 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
                           icon: const Icon(Icons.add),
                           label: const Text('إضافة إجابة'),
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.green[600],
+                            foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                           ),
                         ),
                     ],
@@ -2138,8 +2141,8 @@ class _AddQuestionDialogState extends State<AddQuestionDialog> {
                 child: ElevatedButton(
                   onPressed: _saveQuestion,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green[600],
-                    foregroundColor: Colors.white,
+                    backgroundColor: _successGreen,
+                    foregroundColor: onColorFor(_successGreen),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -2646,7 +2649,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                   icon: const Icon(Icons.add_photo_alternate),
                                   label: const Text('اختر صورة السؤال'),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.green[600],
+                                    foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                                   ),
                                 ),
                               if (_questionImageFile == null &&
@@ -2658,7 +2661,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                     icon: const Icon(Icons.edit),
                                     label: const Text('تغيير الصورة'),
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.blue[600],
+                                      foregroundColor: readableOn(dialogSurfaceOf(context), Colors.blue[600]!),
                                     ),
                                   ),
                                 ),
@@ -2802,6 +2805,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                                     style: IconButton.styleFrom(
                                                       backgroundColor:
                                                           Colors.white,
+                                                      foregroundColor: onColorFor(Colors.white),
                                                       padding:
                                                           const EdgeInsets.all(
                                                             4,
@@ -2857,6 +2861,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                                     style: IconButton.styleFrom(
                                                       backgroundColor:
                                                           Colors.white,
+                                                      foregroundColor: onColorFor(Colors.white),
                                                       padding:
                                                           const EdgeInsets.all(
                                                             4,
@@ -2886,8 +2891,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                                 style: TextStyle(fontSize: 12),
                                               ),
                                               style: OutlinedButton.styleFrom(
-                                                foregroundColor:
-                                                    Colors.green[600],
+                                                foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                                                 padding:
                                                     const EdgeInsets.symmetric(
                                                       vertical: 8,
@@ -2916,8 +2920,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                                                   ),
                                                 ),
                                                 style: OutlinedButton.styleFrom(
-                                                  foregroundColor:
-                                                      Colors.blue[600],
+                                                  foregroundColor: readableOn(dialogSurfaceOf(context), Colors.blue[600]!),
                                                   padding:
                                                       const EdgeInsets.symmetric(
                                                         vertical: 8,
@@ -2943,7 +2946,7 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                           icon: const Icon(Icons.add),
                           label: const Text('إضافة إجابة'),
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.green[600],
+                            foregroundColor: readableOn(dialogSurfaceOf(context), Colors.green[600]!),
                           ),
                         ),
                     ],
@@ -2958,8 +2961,8 @@ class _EditQuestionDialogState extends State<EditQuestionDialog> {
                 child: ElevatedButton(
                   onPressed: _saveQuestion,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green[600],
-                    foregroundColor: Colors.white,
+                    backgroundColor: _successGreen,
+                    foregroundColor: onColorFor(_successGreen),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

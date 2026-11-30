@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const {
   stampFromUser,
   planUpdates,
+  planOrderUpdates,
   planUserNormalization,
 } = require('../lib/family_stamp');
 
@@ -116,4 +117,82 @@ test('planUserNormalization lists unparseable gender without writing it', () => 
   const byId = Object.fromEntries(r.updates.map((u) => [u.id, u]));
   assert.strictEqual(byId.a, undefined);
   assert.deepStrictEqual(byId.b, { id: 'b', userClass: 'Q', gender: null });
+});
+
+const orderUsers = {
+  b1: { class: 'A', gender: 'M' },
+  b2: { userClass: 'B', gender: 'female' },
+  nc: { gender: 'M' },
+};
+const ord = (userId, meta) => ({ userId, metadata: meta });
+
+test('planOrderUpdates rewrites raw male stamp to M', () => {
+  const r = planOrderUpdates(
+    [{ id: 'o1', data: ord('b1', { userClass: 'A', userGender: 'male' }) }],
+    orderUsers
+  );
+  assert.deepStrictEqual(r.updates, [{ id: 'o1', userClass: 'A', userGender: 'M' }]);
+});
+
+test('planOrderUpdates trims untrimmed class stamp', () => {
+  const r = planOrderUpdates(
+    [{ id: 'o1', data: ord('b1', { userClass: ' A ', userGender: 'M' }) }],
+    orderUsers
+  );
+  assert.deepStrictEqual(r.updates, [{ id: 'o1', userClass: 'A', userGender: 'M' }]);
+});
+
+test('planOrderUpdates counts canonical stamp as alreadyOk', () => {
+  const r = planOrderUpdates(
+    [{ id: 'o1', data: ord('b2', { userClass: 'B', userGender: 'F' }) }],
+    orderUsers
+  );
+  assert.strictEqual(r.alreadyOk, 1);
+  assert.strictEqual(r.updates.length, 0);
+});
+
+test('planOrderUpdates stamps unstamped orders and follows current family', () => {
+  const r = planOrderUpdates(
+    [
+      { id: 'o1', data: { userId: 'b1' } },
+      { id: 'o2', data: ord('b1', { userClass: 'OLD', userGender: 'F' }) },
+    ],
+    orderUsers
+  );
+  assert.deepStrictEqual(r.updates, [
+    { id: 'o1', userClass: 'A', userGender: 'M' },
+    { id: 'o2', userClass: 'A', userGender: 'M' },
+  ]);
+});
+
+test('planOrderUpdates reports orphan and no-class buyers', () => {
+  const r = planOrderUpdates(
+    [
+      { id: 'o1', data: ord('ghost', {}) },
+      { id: 'o2', data: ord('nc', undefined) },
+    ],
+    orderUsers
+  );
+  assert.deepStrictEqual(r.orphanIds, ['o1']);
+  assert.deepStrictEqual(r.noClassIds, ['o2']);
+  assert.deepStrictEqual(r.unstampedIds, ['o1', 'o2']);
+  assert.strictEqual(r.updates.length, 0);
+});
+
+test('planOrderUpdates cleans existing stamp of orphan/no-class buyers in place', () => {
+  const r = planOrderUpdates(
+    [
+      { id: 'o1', data: ord('ghost', { userClass: ' X ', userGender: 'ذكر' }) },
+      { id: 'o2', data: ord('nc', { userClass: 'Y', userGender: 'M' }) },
+      { id: 'o3', data: ord('ghost', { userClass: 'Z', userGender: '??' }) },
+    ],
+    orderUsers
+  );
+  assert.deepStrictEqual(r.cleanups, [
+    { id: 'o1', userClass: 'X', userGender: 'M' },
+    { id: 'o3', userClass: 'Z', userGender: '' },
+  ]);
+  assert.deepStrictEqual(r.unstampedIds, []);
+  assert.strictEqual(r.orphans, 2);
+  assert.strictEqual(r.noClass, 1);
 });

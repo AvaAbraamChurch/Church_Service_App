@@ -1,4 +1,5 @@
 import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
 import 'package:church/core/constants/functions.dart';
 import 'package:church/core/constants/strings.dart';
@@ -12,6 +13,7 @@ import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/shared/avatar_display_widget.dart';
 import 'package:church/shared/points_sync_widget.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -257,8 +259,8 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
                         await _applyPoints(user, pts, reason);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _primary,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(_primary),
+                        foregroundColor: onColorFor(readableFilled(_primary)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -302,8 +304,14 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
       final updated = await _pointsService.getUserPoints(user.id);
       setState(() => _pointsMap[user.id] = updated);
       _snack('تم ${pts >= 0 ? 'إضافة' : 'خصم'} ${pts.abs()} نقطة بنجاح ✓');
-    } catch (e) {
-      _snack('خطأ في تطبيق النقاط: $e', error: true);
+    } on CouponWeeklyLimitException catch (e) {
+      _snack('وصل للحد الأسبوعي — المتبقي ${e.remaining} كوبون', error: true);
+    } on CouponInsufficientBalanceException {
+      _snack('الرصيد لا يكفي للخصم', error: true);
+    } on CouponChildNotFoundException {
+      _snack('تعذر العثور على المخدوم', error: true);
+    } catch (_) {
+      _snack('تعذر الحفظ', error: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -376,16 +384,40 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
 
       if (list.isNotEmpty) await widget.cubit.batchTakeAttendance(list);
 
+      var skippedCount = 0;
+      String? skippedMsg;
       for (final e in toAdd.entries) {
-        await _pointsService.setPoints(
-          e.key,
-          e.value,
-          'حضور ${widget.label}',
-          widget.cubit.currentUser?.id ?? 'system',
-        );
+        try {
+          await _pointsService.setPoints(
+            e.key,
+            e.value,
+            'حضور ${widget.label}',
+            widget.cubit.currentUser?.id ?? 'system',
+          );
+        } on CouponWeeklyLimitException {
+          skippedCount++;
+          skippedMsg = 'وصل للحد الأسبوعي';
+        } on CouponChildNotFoundException {
+          skippedCount++;
+          skippedMsg = 'تعذر العثور على المخدوم';
+        } on CouponInsufficientBalanceException {
+          skippedCount++;
+          skippedMsg = 'الرصيد لا يكفي للخصم';
+        } catch (_) {
+          skippedCount++;
+          skippedMsg = 'تعذر الحفظ';
+        }
       }
 
       _snack('تم تسجيل حضور $_presentCount شخص بنجاح ✓');
+      if (skippedCount > 0) {
+        _snack(
+          skippedCount == 1
+              ? skippedMsg!
+              : 'لم تُضف الكوبونات لـ $skippedCount مخدوم (الحد الأسبوعي أو تعذر العثور عليهم)',
+          error: true,
+        );
+      }
       setState(() => _attendanceMap.updateAll((_, __) => false));
     } catch (e) {
       _snack('خطأ في تسجيل الحضور: $e', error: true);
@@ -431,8 +463,7 @@ class _AttendanceTypeScreenState extends State<AttendanceTypeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+    return StitchScaffold(
       body: Column(
         children: [
           // ── Sticky header (back + title + search) ─────────────────────────
@@ -520,120 +551,99 @@ class _AttendanceHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(36),
-          bottomRight: Radius.circular(36),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: gradient[0].withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 16, 20),
-          child: Column(
-            children: [
-              // Title row
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    onPressed: () => Navigator.pop(context),
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 16, 20),
+        child: Column(
+          children: [
+            // Title row
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: 20,
                   ),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icon, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'حضور $label',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'Alexandria',
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // Search bar
-              Container(
-                height: 48,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+                  onPressed: () => Navigator.pop(context),
                 ),
-                child: TextField(
-                  controller: searchCtrl,
-                  textAlignVertical: TextAlignVertical.center,
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: gradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'حضور $label',
                   style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    fontFamily: 'Alexandria',
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // Search bar
+            Container(
+              height: 48,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: Stitch.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: TextField(
+                controller: searchCtrl,
+                textAlignVertical: TextAlignVertical.center,
+                style: const TextStyle(
+                  fontFamily: 'Alexandria',
+                  fontSize: 14,
+                  color: Colors.white,
+                ),
+                cursorColor: Stitch.gold,
+                decoration: InputDecoration(
+                  hintText: 'ابحث عن طفل...',
+                  hintStyle: const TextStyle(
                     fontFamily: 'Alexandria',
                     fontSize: 14,
-                    color: Color(0xFF0F172A),
+                    color: Stitch.inkMuted,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'ابحث عن طفل...',
-                    hintStyle: const TextStyle(
-                      fontFamily: 'Alexandria',
-                      fontSize: 14,
-                      color: Color(0xFF94A3B8),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: primaryColor,
-                      size: 20,
-                    ),
-                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: searchCtrl,
-                      builder: (_, val, __) => val.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: Color(0xFF94A3B8),
-                              ),
-                              onPressed: searchCtrl.clear,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: Stitch.aqua,
+                    size: 20,
                   ),
+                  suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: searchCtrl,
+                    builder: (_, val, __) => val.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Stitch.inkMuted,
+                            ),
+                            onPressed: searchCtrl.clear,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -654,19 +664,23 @@ class _CounterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          color: Stitch.gold.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
+          border: Border.all(color: Stitch.gold.withValues(alpha: 0.5)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_rounded, color: color, size: 16),
+            const Icon(
+              Icons.check_circle_rounded,
+              color: Stitch.gold,
+              size: 16,
+            ),
             const SizedBox(width: 6),
             Text(
               '$count ${count == 1 ? 'شخص' : 'أشخاص'} محضرين',
-              style: TextStyle(
-                color: color,
+              style: const TextStyle(
+                color: Stitch.gold,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 fontFamily: 'Alexandria',
@@ -715,21 +729,20 @@ class _ChildCard extends StatelessWidget {
                 end: Alignment.bottomRight,
               )
             : null,
-        color: isPresent ? null : Colors.white,
+        color: isPresent ? null : Stitch.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isPresent ? primaryColor : const Color(0xFFE2E8F0),
-          width: isPresent ? 0 : 1,
+          color: isPresent ? Stitch.gold : Colors.white.withValues(alpha: 0.08),
+          width: isPresent ? 1.5 : 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: isPresent
-                ? primaryColor.withValues(alpha: 0.35)
-                : Colors.black.withValues(alpha: 0.06),
-            blurRadius: isPresent ? 14 : 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: isPresent
+            ? [
+                BoxShadow(
+                  color: Stitch.gold.withValues(alpha: 0.2),
+                  blurRadius: 16,
+                ),
+              ]
+            : null,
       ),
       child: Material(
         color: Colors.transparent,
@@ -772,9 +785,7 @@ class _ChildCard extends StatelessWidget {
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           fontFamily: 'Alexandria',
-                          color: isPresent
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -801,7 +812,7 @@ class _ChildCard extends StatelessWidget {
                     ),
                     icon: Icon(
                       Icons.history,
-                      color: isPresent ? Colors.white : primaryColor,
+                      color: isPresent ? Colors.white : Stitch.aqua,
                       size: 22,
                     ),
                     tooltip: 'سجل النقاط',
@@ -810,10 +821,10 @@ class _ChildCard extends StatelessWidget {
                     icon: Icons.edit_rounded,
                     color: isPresent
                         ? Colors.white.withValues(alpha: 0.85)
-                        : primaryColor,
-                    bgColor: isPresent
-                        ? Colors.white.withValues(alpha: 0.18)
-                        : primaryColor.withValues(alpha: 0.1),
+                        : Stitch.aqua,
+                    bgColor: Colors.white.withValues(
+                      alpha: isPresent ? 0.18 : 0.08,
+                    ),
                     tooltip: 'تعديل النقاط',
                     onTap: onEdit,
                   ),
@@ -834,7 +845,7 @@ class _ChildCard extends StatelessWidget {
                       border: Border.all(
                         color: isPresent
                             ? Colors.white
-                            : const Color(0xFFCBD5E1),
+                            : Colors.white.withValues(alpha: 0.35),
                         width: 2,
                       ),
                     ),
@@ -842,7 +853,9 @@ class _ChildCard extends StatelessWidget {
                       isPresent
                           ? Icons.check_circle_rounded
                           : Icons.circle_outlined,
-                      color: isPresent ? primaryColor : const Color(0xFFCBD5E1),
+                      color: isPresent
+                          ? primaryColor
+                          : Colors.white.withValues(alpha: 0.35),
                       size: 26,
                     ),
                   ),
@@ -876,12 +889,12 @@ class _PointsBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: isPresent
             ? Colors.white.withValues(alpha: 0.22)
-            : primaryColor.withValues(alpha: 0.1),
+            : Stitch.gold.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isPresent
               ? Colors.white.withValues(alpha: 0.4)
-              : primaryColor.withValues(alpha: 0.25),
+              : Stitch.gold.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -890,7 +903,7 @@ class _PointsBadge extends StatelessWidget {
           Icon(
             Icons.star_rounded,
             size: 13,
-            color: isPresent ? Colors.white : primaryColor,
+            color: isPresent ? Colors.white : Stitch.gold,
           ),
           const SizedBox(width: 4),
           Text(
@@ -899,7 +912,7 @@ class _PointsBadge extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               fontFamily: 'Alexandria',
-              color: isPresent ? Colors.white : primaryColor,
+              color: isPresent ? Colors.white : Stitch.gold,
             ),
           ),
         ],
@@ -958,13 +971,17 @@ class _EmptySearch extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off_rounded, size: 60, color: Colors.grey[300]),
+          const Icon(
+            Icons.search_off_rounded,
+            size: 60,
+            color: Stitch.inkMuted,
+          ),
           const SizedBox(height: 14),
           Text(
             'لا نتائج لـ "$query"',
             style: TextStyle(
               fontSize: 15,
-              color: Colors.grey[500],
+              color: Stitch.inkMuted,
               fontFamily: 'Alexandria',
             ),
           ),
@@ -1005,14 +1022,10 @@ class _SubmitBar extends StatelessWidget {
         MediaQuery.of(context).padding.bottom + 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        color: const Color(0xF2001A20),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
       ),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
@@ -1025,7 +1038,12 @@ class _SubmitBar extends StatelessWidget {
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
                 )
-              : LinearGradient(colors: [Colors.grey[300]!, Colors.grey[400]!]),
+              : LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0.08),
+                    Colors.white.withValues(alpha: 0.12),
+                  ],
+                ),
           boxShadow: enabled
               ? [
                   BoxShadow(
@@ -1068,7 +1086,7 @@ class _SubmitBar extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Alexandria',
-                            color: enabled ? Colors.white : Colors.grey[500],
+                            color: enabled ? Colors.white : Stitch.inkMuted,
                           ),
                         ),
                       ],

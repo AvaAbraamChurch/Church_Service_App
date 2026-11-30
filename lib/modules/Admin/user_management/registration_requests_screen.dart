@@ -1,11 +1,12 @@
 import 'package:church/core/blocs/admin_user/admin_user_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/admin_user/admin_user_states.dart';
 import 'package:church/core/models/registration_request_model.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Auth/login/login_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,91 +38,22 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.orange.shade800, Colors.orange.shade600, Colors.orange.shade400],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.orange.shade800.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.pending_actions_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'طلبات التسجيل',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'مراجعة وقبول طلبات التسجيل',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13,
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                      onPressed: _loadRequests,
-                      tooltip: 'تحديث',
-                    ),
-                  ),
-                ],
-              ),
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'طلبات التسجيل',
+        subtitle: 'مراجعة وقبول طلبات التسجيل',
+        icon: Icons.pending_actions_rounded,
+        actions: [
+          Material(
+            color: Stitch.card,
+            shape: const CircleBorder(),
+            child: IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              onPressed: _loadRequests,
+              tooltip: 'تحديث',
             ),
           ),
-        ),
+        ],
       ),
       body: Column(
         children: [
@@ -273,8 +205,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: teal500,
-                            foregroundColor: Colors.white,
+                            backgroundColor: readableFilled(teal500),
+                            foregroundColor: onColorFor(readableFilled(teal500)),
                           ),
                           child: const Text('تسجيل الدخول'),
                         ),
@@ -512,7 +444,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
+      elevation: 0,
+      color: Stitch.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: statusColor.withValues(alpha: 0.3), width: 2),
@@ -529,7 +462,7 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                   child: Text(
                     request.fullName,
                     style: const TextStyle(
-                      color: teal900,
+                      color: Colors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -573,14 +506,14 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline, color: red700, size: 20),
+                    Icon(Icons.info_outline, color: Colors.red.shade200, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'سبب الرفض: ${request.rejectionReason}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: red700,
+                          color: Colors.red.shade200,
                         ),
                       ),
                     ),
@@ -600,8 +533,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                       icon: const Icon(Icons.check_circle_outline),
                       label: const Text('قبول'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -616,8 +549,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                       icon: const Icon(Icons.cancel_outlined),
                       label: const Text('رفض'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: red500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(red500),
+                        foregroundColor: onColorFor(readableFilled(red500)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -639,14 +572,14 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.grey.shade600),
+          Icon(icon, size: 18, color: Stitch.aqua),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey.shade700,
+                color: Stitch.ink,
               ),
             ),
           ),
@@ -660,14 +593,14 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.grey.shade600),
+          Icon(icon, size: 18, color: Stitch.aqua),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey.shade700,
+                color: Stitch.ink,
               ),
             ),
           ),
@@ -681,7 +614,7 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                 color: teal500.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Icon(Icons.copy, size: 16, color: teal700),
+              child: Icon(Icons.copy, size: 16, color: Stitch.aqua),
             ),
           ),
         ],
@@ -762,8 +695,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                   );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
             ),
             child: const Text('قبول'),
           ),
@@ -822,8 +755,8 @@ class _RegistrationRequestsScreenState extends State<RegistrationRequestsScreen>
                   );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             child: const Text('رفض'),
           ),

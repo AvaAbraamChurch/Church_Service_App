@@ -1,3 +1,4 @@
+import 'package:church/core/services/event_notifier.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/messages/group_chat_model.dart';
@@ -218,6 +219,8 @@ class GroupChatRepository {
         'lastMessageSenderId': message.senderId,
       }).catchError((e) => debugPrint('⚠️ Group metadata update failed: $e'));
 
+      EventNotifier.instance
+          .fire(NotifyEvent.groupMessageSent, 'groupMessages/${docRef.id}');
       return docRef.id;
     } catch (e) {
       throw Exception('Failed to send group message: $e');

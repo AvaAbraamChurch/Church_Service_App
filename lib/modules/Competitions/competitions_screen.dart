@@ -1,14 +1,19 @@
 import 'package:church/core/blocs/competitions/competitions_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 import 'package:church/core/blocs/competitions/competitions_states.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Competitions/create_competition_screen.dart';
 import 'package:church/modules/Competitions/edit_competition_screen.dart';
 import 'package:church/modules/Competitions/take_competition_card_screen.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/models/user/user_model.dart';
+
+/// Success-green filled-button background that is readable with white text.
+final Color _successGreen = readableFilled(const Color(0xFF43A047));
 
 // FIX summary
 // -----------
@@ -32,11 +37,15 @@ class CompetitionsScreen extends StatefulWidget {
   final UserType type;
   final bool isAdmin;
 
+  /// Builds the screen's cubit; tests pass one backed by a fake Firestore.
+  final CompetitionsCubit Function()? createCubit;
+
   const CompetitionsScreen({
     super.key,
     required this.user,
     required this.type,
     required this.isAdmin,
+    this.createCubit,
   });
 
   @override
@@ -128,7 +137,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
 
     return BlocProvider(
       create: (context) {
-        final cubit = CompetitionsCubit();
+        final cubit = (widget.createCubit ?? CompetitionsCubit.new)();
 
         if (_isAdminUser) {
           // FIX: admins always load ALL competitions.
@@ -150,83 +159,11 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
         builder: (context, state) {
           final cubit = CompetitionsCubit.get(context);
 
-          return ThemedScaffold(
-            appBar: PreferredSize(
-              preferredSize: const Size.fromHeight(78),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Colors.green[400]!, Colors.green[700]!],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.arrow_back,
-                            color: Colors.white,
-                          ),
-                          tooltip: 'رجوع',
-                        ),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'المسابقات',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'Alexandria',
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'اختبر معرفتك واكسب كوبونات',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 12,
-                                  fontFamily: 'Alexandria',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.sports_score,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          return StitchScaffold(
+            appBar: const StitchPageHeader(
+              title: 'المسابقات',
+              subtitle: 'اختبر معرفتك واكسب كوبونات',
+              icon: Icons.sports_score,
             ),
             floatingActionButton: _isAdminUser
                 ? FloatingActionButton(
@@ -244,7 +181,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                         await _refreshCompetitionsAfterAction(cubit);
                       });
                     },
-                    backgroundColor: Colors.green[600],
+                    backgroundColor: Stitch.gold,
                     child: const Icon(Icons.add, color: Colors.white),
                   )
                 : null,
@@ -268,7 +205,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
 
                 if (state is LoadCompetitionsLoading && competitions.isEmpty) {
                   return const Center(
-                    child: CircularProgressIndicator(color: Colors.green),
+                    child: CircularProgressIndicator(color: Stitch.gold),
                   );
                 }
 
@@ -287,7 +224,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                           'حدث خطأ في تحميل المسابقات',
                           style: TextStyle(
                             fontSize: 18,
-                            color: Colors.red[700],
+                            color: Colors.red[200],
                             fontFamily: 'Alexandria',
                           ),
                         ),
@@ -296,7 +233,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                           state.error,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.grey[600],
+                            color: Stitch.inkMuted,
                             fontFamily: 'Alexandria',
                           ),
                           textAlign: TextAlign.center,
@@ -308,8 +245,8 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                           icon: const Icon(Icons.refresh),
                           label: const Text('إعادة المحاولة'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green[600],
-                            foregroundColor: Colors.white,
+                            backgroundColor: _successGreen,
+                            foregroundColor: onColorFor(_successGreen),
                           ),
                         ),
                       ],
@@ -325,14 +262,14 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                         Icon(
                           Icons.sports_score_outlined,
                           size: 64,
-                          color: Colors.grey[400],
+                          color: Stitch.inkMuted,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           'لا توجد مسابقات متاحة حالياً',
                           style: TextStyle(
                             fontSize: 18,
-                            color: Colors.grey[600],
+                            color: Stitch.inkMuted,
                             fontFamily: 'Alexandria',
                           ),
                         ),
@@ -341,7 +278,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                           'سيتم إضافة مسابقات جديدة قريباً',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.grey[500],
+                            color: Stitch.inkMuted,
                             fontFamily: 'Alexandria',
                           ),
                         ),
@@ -358,7 +295,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                 // competition a second time before the real status arrives.
                 if (!_isAdminUser && !_initialResultsLoaded) {
                   return const Center(
-                    child: CircularProgressIndicator(color: Colors.green),
+                    child: CircularProgressIndicator(color: Stitch.gold),
                   );
                 }
 
@@ -831,20 +768,9 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [color[50]!, color[100]!],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color[300]!, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: Stitch.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -858,17 +784,17 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
           ),
           backgroundColor: Colors.transparent,
           collapsedBackgroundColor: Colors.transparent,
-          iconColor: color[900],
-          collapsedIconColor: color[900],
+          iconColor: Stitch.ink,
+          collapsedIconColor: Stitch.ink,
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color[200],
+                  color: color.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: color[700], size: 24),
+                child: Icon(icon, color: color[300], size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -877,7 +803,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: color[900],
+                    color: Colors.white,
                     fontFamily: 'Alexandria',
                   ),
                 ),
@@ -985,33 +911,16 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isExpired
-              ? [Colors.grey[100]!, Colors.grey[200]!]
-              : isCompleted
-              ? [Colors.green[50]!, Colors.green[100]!]
-              : [Colors.white, Colors.green[50]!],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isExpired
+            ? Colors.white.withValues(alpha: 0.04)
+            : const Color(0x33000000),
         borderRadius: BorderRadius.circular(20),
-        border: isExpired
-            ? Border.all(color: Colors.grey[400]!, width: 2)
-            : isCompleted
-            ? Border.all(color: Colors.green[600]!, width: 2)
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: isExpired
-                ? Colors.grey.withValues(alpha: 0.3)
-                : isCompleted
-                ? Colors.green.withValues(alpha: 0.4)
-                : Colors.green.withValues(alpha: 0.2),
-            blurRadius: 15,
-            spreadRadius: 2,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        border: Border.all(
+          color: isCompleted
+              ? Stitch.gold.withValues(alpha: 0.7)
+              : Colors.white.withValues(alpha: isExpired ? 0.15 : 0.1),
+          width: isCompleted ? 1.5 : 1,
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -1148,7 +1057,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Colors.green[900],
+                              color: Colors.white,
                               fontFamily: 'Alexandria',
                             ),
                             maxLines: 2,
@@ -1161,13 +1070,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.amber[100],
+                                    color: Colors.amber.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.star,
                                     size: 16,
-                                    color: Colors.amber[700],
+                                    color: Colors.amber[200],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1175,7 +1084,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                   'نتيجتك: ${score.toStringAsFixed(2)} نقطة',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.amber[800],
+                                    color: Colors.amber[200],
                                     fontWeight: FontWeight.bold,
                                     fontFamily: 'Alexandria',
                                   ),
@@ -1188,13 +1097,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.green[100],
+                                    color: Colors.green.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.check_circle,
                                     size: 16,
-                                    color: Colors.green[700],
+                                    color: Colors.green[200],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1202,7 +1111,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                   'من ${totalQuestions.toStringAsFixed(0)} سؤال',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.green[700],
+                                    color: Colors.green[200],
                                     fontWeight: FontWeight.w600,
                                     fontFamily: 'Alexandria',
                                   ),
@@ -1215,13 +1124,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.blue[100],
+                                    color: Colors.blue.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.school,
                                     size: 16,
-                                    color: Colors.blue[700],
+                                    color: Colors.blue[200],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1232,7 +1141,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                         : 'متاحة لـ: ${competition.targetClasses.join(", ")}',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: Colors.blue[700],
+                                      color: Colors.blue[200],
                                       fontWeight: FontWeight.w600,
                                       fontFamily: 'Alexandria',
                                     ),
@@ -1248,13 +1157,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.green[100],
+                                    color: Colors.green.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.quiz_outlined,
                                     size: 16,
-                                    color: Colors.green[700],
+                                    color: Colors.green[200],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1262,7 +1171,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                   '${competition.numberOfQuestions} سؤال',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.green[700],
+                                    color: Colors.green[200],
                                     fontWeight: FontWeight.w600,
                                     fontFamily: 'Alexandria',
                                   ),
@@ -1275,13 +1184,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.amber[100],
+                                    color: Colors.amber.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.card_giftcard,
                                     size: 16,
-                                    color: Colors.amber[700],
+                                    color: Colors.amber[200],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1289,7 +1198,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                   '${competition.totalPoints?.toStringAsFixed(2) ?? "0"} نقطة',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.amber[800],
+                                    color: Colors.amber[200],
                                     fontWeight: FontWeight.w600,
                                     fontFamily: 'Alexandria',
                                   ),
@@ -1304,13 +1213,13 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
-                                      color: Colors.purple[100],
+                                      color: Colors.purple.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Icon(
                                       Icons.people,
                                       size: 16,
-                                      color: Colors.purple[700],
+                                      color: Colors.purple[200],
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -1321,7 +1230,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                           : 'الصفوف: ${competition.targetClasses.join(", ")}',
                                       style: TextStyle(
                                         fontSize: 13,
-                                        color: Colors.purple[700],
+                                        color: Colors.purple[200],
                                         fontWeight: FontWeight.w600,
                                         fontFamily: 'Alexandria',
                                       ),
@@ -1344,19 +1253,10 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(16),
                             gradient: LinearGradient(
-                              colors: isCompleted
-                                  ? [Colors.green[400]!, Colors.green[700]!]
-                                  : [Colors.green[300]!, Colors.green[600]!],
+                              colors: const [Stitch.teal, Color(0xFF00727A)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.green.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
@@ -1397,9 +1297,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: isCompleted
-                                ? Colors.green[200]
-                                : Colors.green[100],
+                            color: Stitch.gold.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -1410,7 +1308,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                     ? Icons.remove_red_eye
                                     : Icons.arrow_forward_ios,
                                 size: 14,
-                                color: Colors.green[700],
+                                color: Stitch.gold,
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -1418,7 +1316,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.green[700],
+                                  color: Stitch.gold,
                                   fontFamily: 'Alexandria',
                                 ),
                               ),
@@ -1441,7 +1339,7 @@ class _CompetitionsScreenState extends State<CompetitionsScreen> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.green[300]!, Colors.green[600]!],
+          colors: [Stitch.teal, Color(0xFF00727A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

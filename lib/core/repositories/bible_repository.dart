@@ -85,6 +85,29 @@ class BiblePrefs {
     final p = await _p;
     await p.setString(_kLastBook, bookId);
     await p.setInt(_kLastChapter, chapter);
+    await markChapterRead(bookId, chapter);
+  }
+
+  static String _readKey(String bookId) => 'bible_read_$bookId';
+
+  /// Remembers that [chapter] of [bookId] was opened (drives the per-book
+  /// progress on the Bible home).
+  static Future<void> markChapterRead(String bookId, int chapter) async {
+    final p = await _p;
+    final key = _readKey(bookId);
+    final list = p.getStringList(key) ?? const <String>[];
+    final c = '$chapter';
+    if (list.contains(c)) return;
+    await p.setStringList(key, [...list, c]);
+  }
+
+  /// Number of distinct chapters opened, per book id.
+  static Future<Map<String, int>> readCounts(Iterable<String> bookIds) async {
+    final p = await _p;
+    return {
+      for (final id in bookIds)
+        id: (p.getStringList(_readKey(id)) ?? const <String>[]).length,
+    };
   }
 
   static Future<double> fontSize() async =>

@@ -653,6 +653,7 @@ class _SearchBodyState extends State<_SearchBody> {
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: teal600,
+            foregroundColor: onColorFor(teal600),
             shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           ),
@@ -878,7 +879,8 @@ class _AdvancedSheetState extends State<_AdvancedSheet> {
               children: [
                 Expanded(
                   child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: teal600),
+                    style: FilledButton.styleFrom(backgroundColor: teal600,
+                    foregroundColor: onColorFor(teal600),),
                     onPressed: () => Navigator.pop(context, q),
                     child: const Text('تطبيق',
                         style: TextStyle(fontFamily: BibleStyle.uiFont)),
@@ -998,7 +1000,8 @@ class _BookMultiPickerState extends State<_BookMultiPicker> {
                   children: [
                     Expanded(
                       child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: teal600),
+                        style: FilledButton.styleFrom(backgroundColor: teal600,
+                        foregroundColor: onColorFor(teal600),),
                         onPressed: () => Navigator.pop(context, _sel),
                         child: Text(
                           _sel.isEmpty

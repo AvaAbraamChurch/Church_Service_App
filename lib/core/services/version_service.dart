@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/material.dart';
@@ -183,8 +185,9 @@ class VersionService {
                 await _openGooglePlay();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE53935),
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(const Color(0xFFE53935)),
+                foregroundColor:
+                    onColorFor(readableFilled(const Color(0xFFE53935))),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

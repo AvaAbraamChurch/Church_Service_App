@@ -1,9 +1,11 @@
 import 'package:church/core/services/account_manager_service.dart';
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 import 'package:church/modules/Auth/login/login_screen.dart';
 import 'package:church/modules/Splash/splash_screen.dart';
 import 'package:church/shared/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 
 class AccountSwitcherScreen extends StatefulWidget {
   const AccountSwitcherScreen({super.key});
@@ -126,7 +128,8 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: readableFilled(Colors.red),
+            foregroundColor: onColorFor(readableFilled(Colors.red)),),
             child: const Text('إزالة'),
           ),
         ],
@@ -150,75 +153,12 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(70),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                const Color(0xFF00695C), // teal700
-                const Color(0xFF00897B), // teal600
-                const Color(0xFF26A69A), // teal400
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00897B).withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: AppBar(
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.swap_horiz_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Text(
-                  'تبديل الحساب',
-                  style: TextStyle(
-                    fontFamily: 'Alexandria',
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            centerTitle: true,
-            leading: IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_ios_new,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
-            actions: [
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'تبديل الحساب',
+        subtitle: 'الحسابات المحفوظة على الجهاز',
+        icon: Icons.swap_horiz_rounded,
+        actions: [
               // Debug button to reload accounts
               IconButton(
                 icon: const Icon(Icons.refresh, color: Colors.white),
@@ -227,8 +167,6 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                 },
               ),
             ],
-          ),
-        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -262,14 +200,14 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
           Icon(
             Icons.account_circle_outlined,
             size: 120,
-            color: Colors.grey[400],
+            color: Stitch.inkMuted,
           ),
           const SizedBox(height: 24),
           Text(
             'لا توجد حسابات محفوظة',
             style: TextStyle(
               fontSize: 20,
-              color: Colors.grey[600],
+              color: Stitch.inkMuted,
               fontFamily: 'Alexandria',
             ),
           ),
@@ -278,7 +216,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
             'قم بإضافة حساب للبدء',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[500],
+              color: Stitch.inkMuted,
               fontFamily: 'Alexandria',
             ),
           ),
@@ -321,15 +259,15 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isActive
-                  ? [Colors.green[50]!, Colors.green[100]!]
-                  : [Colors.white, Colors.grey[50]!],
+                  ? [Colors.green.withValues(alpha: 0.18), Colors.green.withValues(alpha: 0.10)]
+                  : [Stitch.card, Stitch.card],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(16),
             border: isActive
                 ? Border.all(color: Colors.green[600]!, width: 2)
-                : Border.all(color: Colors.grey[300]!),
+                : Border.all(color: Colors.white.withValues(alpha: 0.1)),
             boxShadow: [
               BoxShadow(
                 color: isActive
@@ -364,7 +302,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.green[700],
+                                    color: Colors.green[300],
                                   ),
                                 )
                               : null,
@@ -406,7 +344,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.green[900],
+                                    color: Colors.green[200],
                                     fontFamily: 'Alexandria',
                                   ),
                                   maxLines: 1,
@@ -440,7 +378,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
                             account['email'] ?? '',
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.grey[600],
+                              color: Stitch.inkMuted,
                               fontFamily: 'Alexandria',
                             ),
                             maxLines: 1,

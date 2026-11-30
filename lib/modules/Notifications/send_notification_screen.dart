@@ -1,15 +1,20 @@
 import 'dart:math' as math;
+import 'package:church/core/styles/button_themes.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/services/notification_service.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/core/utils/fcm_tokens.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/shared/avatar_display_widget.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:church/core/services/cloudinary_upload_service.dart';
+import 'package:church/modules/Notifications/notification_image_picker.dart';
+import 'package:church/modules/Notifications/recipient_scope.dart';
 
 /// Lets a servant, super servant or priest write a notification (title + body)
 /// and send it to people they serve. Audience is role-scoped, mirroring the
@@ -48,6 +53,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   String _search = '';
   bool _signWithName = true;
 
+  /// Optional image (uploaded to Cloudinary as soon as it's picked).
+  String? _imageUrl;
+  bool _uploadingImage = false;
+  final CloudinaryUploadService _uploader = CloudinaryUploadService();
+
   bool _sending = false;
   int _sent = 0;
   int _failed = 0;
@@ -59,31 +69,24 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   void initState() {
     super.initState();
     final sender = widget.sender;
-    switch (sender.userType) {
-      case UserType.priest:
-        _groups = [UserType.superServant, UserType.servant, UserType.child];
-        _recipientsStream = _usersRepo.getUsersByMultipleTypesForPriest(
-          _groups.map((g) => g.code).toList(),
-        );
-        break;
-      case UserType.superServant:
-        _groups = [UserType.servant, UserType.child];
-        _recipientsStream = _usersRepo.getUsersByMultipleTypesAndGender(
-          _groups.map((g) => g.code).toList(),
-          sender.gender.code,
-        );
-        break;
-      case UserType.servant:
-        _groups = [UserType.child];
-        _recipientsStream = _usersRepo.getUsersByMultipleTypes(
-          sender.userClass,
-          [UserType.child.code],
-          sender.gender.code,
-        );
-        break;
-      default:
-        _groups = const [];
-        _recipientsStream = Stream.value(const <UserModel>[]);
+    final scope = recipientScopeFor(sender);
+    _groups = scope.groups;
+    final codes = _groups.map((g) => g.code).toList();
+    if (_groups.isEmpty) {
+      _recipientsStream = Stream.value(const <UserModel>[]);
+    } else if (scope.wholeChurch) {
+      _recipientsStream = _usersRepo.getUsersByMultipleTypesForPriest(codes);
+    } else if (sender.userType == UserType.servant) {
+      _recipientsStream = _usersRepo.getUsersByMultipleTypes(
+        sender.userClass,
+        codes,
+        sender.gender.code,
+      );
+    } else {
+      _recipientsStream = _usersRepo.getUsersByMultipleTypesAndGender(
+        codes,
+        sender.gender.code,
+      );
     }
     _titleCtrl.addListener(_rebuild);
     _bodyCtrl.addListener(_rebuild);
@@ -104,21 +107,24 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
 
   String _groupLabel(UserType t) {
     switch (t) {
+      case UserType.priest:
+        return 'الكهنة';
       case UserType.superServant:
         return 'أمناء الخدمة';
       case UserType.servant:
         return 'الخدام';
       case UserType.child:
-        return widget.sender.userType == UserType.servant
+        return widget.sender.userType == UserType.servant &&
+                !widget.sender.isAdmin
             ? 'مخدومي الفصل'
             : 'المخدومين';
-      default:
-        return t.label;
     }
   }
 
   IconData _groupIcon(UserType t) {
     switch (t) {
+      case UserType.priest:
+        return Icons.church_rounded;
       case UserType.superServant:
         return Icons.admin_panel_settings_rounded;
       case UserType.servant:
@@ -173,6 +179,20 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
     });
   }
 
+  bool get _allSelected =>
+      _scopedPeople.isNotEmpty &&
+      _scopedPeople.every((u) => _selectedIds.contains(u.id));
+
+  void _toggleAll() {
+    setState(() {
+      if (_allSelected) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds.addAll(_scopedPeople.map((u) => u.id));
+      }
+    });
+  }
+
   List<UserModel> get _visiblePeople {
     final scoped = _scopedPeople;
     final q = _search.trim().toLowerCase();
@@ -192,7 +212,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
       !_sending &&
       _titleCtrl.text.trim().isNotEmpty &&
       _bodyCtrl.text.trim().isNotEmpty &&
-      _selectedIds.isNotEmpty;
+      _selectedIds.isNotEmpty &&
+      !_uploadingImage;
 
   // ─── Sending ──────────────────────────────────────────────────────────────
 
@@ -218,8 +239,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('إرسال', style: TextStyle(fontFamily: 'Alexandria')),
@@ -244,21 +265,28 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           .get();
       for (final doc in snap.docs) {
         final data = doc.data();
-        final tokens = <String>{};
-        final arr = data['fcmTokens'];
-        if (arr is List) {
-          tokens.addAll(arr.whereType<String>().where((t) => t.isNotEmpty));
-        }
-        final single = data['fcmToken'];
-        if (single is String && single.isNotEmpty) tokens.add(single);
-        if (tokens.isEmpty) {
-          final legacy = data['fcm_token'];
-          if (legacy is String && legacy.isNotEmpty) tokens.add(legacy);
-        }
-        out[doc.id] = tokens.toList();
+        out[doc.id] = tokensFromUserData(data);
       }
     }
     return out;
+  }
+
+  Future<void> _pickImage() async {
+    final picked = await _uploader.pickImageFromGallery();
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingImage = true);
+    try {
+      final url = await _uploader.uploadNotificationImage(picked);
+      if (!mounted) return;
+      setState(() => _imageUrl = url);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر رفع الصورة، حاول مرة أخرى')),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingImage = false);
+    }
   }
 
   Future<void> _send() async {
@@ -309,6 +337,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             body: body,
             type: 'servant_message',
             data: data,
+            imageUrl: _imageUrl,
             fcmTokens: userTokens.isEmpty ? null : userTokens,
           );
           return (ok: r.success, pushed: r.pushSent ?? 0);
@@ -378,8 +407,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
             ),
             onPressed: () => Navigator.pop(ctx),
             child: const Text('حسناً', style: TextStyle(fontFamily: 'Alexandria')),
@@ -397,10 +426,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: const Text('إرسال إشعار'),
-        centerTitle: true,
+    return StitchScaffold(
+      appBar: const StitchPageHeader(
+        title: 'إرسال إشعار',
+        icon: Icons.campaign_rounded,
       ),
       body: StreamBuilder<List<UserModel>>(
         stream: _recipientsStream,
@@ -467,7 +496,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         margin: margin ?? const EdgeInsets.fromLTRB(16, 16, 16, 0),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Stitch.card,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
@@ -483,17 +512,21 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   InputDecoration _fieldDecoration(String label, IconData icon) =>
       InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontFamily: 'Alexandria', color: teal700),
-        prefixIcon: Icon(icon, color: teal500),
+        labelStyle: const TextStyle(
+          fontFamily: 'Alexandria',
+          color: Stitch.inkMuted,
+        ),
+        counterStyle: const TextStyle(color: Stitch.inkMuted),
+        prefixIcon: Icon(icon, color: Stitch.aqua),
         filled: true,
-        fillColor: teal50,
+        fillColor: Colors.white.withValues(alpha: 0.06),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: teal500, width: 1.5),
+          borderSide: const BorderSide(color: Stitch.gold, width: 1.5),
         ),
       );
 
@@ -508,7 +541,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             controller: _titleCtrl,
             maxLength: _titleMax,
             enabled: !_sending,
-            style: const TextStyle(fontFamily: 'Alexandria', color: teal900),
+            style: const TextStyle(fontFamily: 'Alexandria', color: Colors.white),
             decoration: _fieldDecoration('عنوان الإشعار', Icons.title_rounded),
           ),
           const SizedBox(height: 4),
@@ -518,7 +551,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             minLines: 3,
             maxLines: 6,
             enabled: !_sending,
-            style: const TextStyle(fontFamily: 'Alexandria', color: teal900),
+            style: const TextStyle(fontFamily: 'Alexandria', color: Colors.white),
             decoration: _fieldDecoration('نص الإشعار', Icons.notes_rounded),
           ),
           SwitchListTile(
@@ -532,9 +565,17 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
               style: const TextStyle(
                 fontFamily: 'Alexandria',
                 fontSize: 13,
-                color: teal900,
+                color: Colors.white,
               ),
             ),
+          ),
+          const SizedBox(height: 4),
+          NotificationImagePicker(
+            imageUrl: _imageUrl,
+            uploading: _uploadingImage,
+            enabled: !_sending,
+            onPick: _pickImage,
+            onRemove: () => setState(() => _imageUrl = null),
           ),
           if (title.isNotEmpty || body.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -544,16 +585,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                 fontFamily: 'Alexandria',
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textOnLightMuted,
+                color: Stitch.inkMuted,
               ),
             ),
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: teal50,
+                color: Stitch.card,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: teal200),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,7 +618,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                           style: const TextStyle(
                             fontFamily: 'Alexandria',
                             fontWeight: FontWeight.bold,
-                            color: teal900,
+                            color: Colors.white,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -586,7 +627,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                           style: const TextStyle(
                             fontFamily: 'Alexandria',
                             fontSize: 13,
-                            color: AppColors.textOnLightMuted,
+                            color: Stitch.inkMuted,
                           ),
                         ),
                       ],
@@ -656,52 +697,29 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: _groups.map((g) {
+            children: [
+              if (_groups.length > 1)
+                _groupChip(
+                  key: const Key('notif-select-all'),
+                  label: 'الكل (${_scopedPeople.length})',
+                  icon: Icons.groups_rounded,
+                  full: _allSelected,
+                  onTap: (_sending || _scopedPeople.isEmpty) ? null : _toggleAll,
+                ),
+              ..._groups.map((g) {
               final count = _inGroup(g).length;
               final full = _groupFullySelected(g);
-              return GestureDetector(
+              return _groupChip(
+                label: '${_groupLabel(g)} ($count)',
+                icon: _groupIcon(g),
+                full: full,
                 onTap: (_sending || count == 0) ? null : () => _toggleGroup(g),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: full ? teal500 : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: full
-                            ? teal500.withValues(alpha: 0.35)
-                            : Colors.black.withValues(alpha: 0.08),
-                        blurRadius: full ? 8 : 5,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        full ? Icons.check_circle_rounded : _groupIcon(g),
-                        size: 16,
-                        color: full ? Colors.white : teal700,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${_groupLabel(g)} ($count)',
-                        style: TextStyle(
-                          fontFamily: 'Alexandria',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                          color: full ? Colors.white : teal900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               );
-            }).toList(),
+            }),
+            ],
           ),
           if (_availableClasses.length > 1) ...[
+
             const SizedBox(height: 12),
             _buildClassFilter(),
           ],
@@ -709,7 +727,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           Container(
             height: 46,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Stitch.card,
               borderRadius: BorderRadius.circular(14),
             ),
             child: TextField(
@@ -720,7 +738,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
               decoration: InputDecoration(
                 hintText: 'ابحث بالاسم...',
                 hintStyle: TextStyle(
-                  color: Colors.grey[400],
+                  color: Stitch.inkMuted,
                   fontFamily: 'Alexandria',
                   fontSize: 14,
                 ),
@@ -758,7 +776,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? teal600 : Colors.white,
+            color: selected ? teal600 : Colors.white.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
@@ -783,13 +801,63 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                   fontFamily: 'Alexandria',
                   fontWeight: FontWeight.w700,
                   fontSize: 12.5,
-                  color: selected ? Colors.white : teal900,
+                  color: selected ? Colors.white : Colors.white,
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _groupChip({
+    Key? key,
+    required String label,
+    required IconData icon,
+    required bool full,
+    required VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: full ? teal500 : Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: full
+                            ? teal500.withValues(alpha: 0.35)
+                            : Colors.black.withValues(alpha: 0.08),
+                        blurRadius: full ? 8 : 5,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        full ? Icons.check_circle_rounded : icon,
+                        size: 16,
+                        color: full ? Colors.white : Stitch.aqua,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontFamily: 'Alexandria',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          color: full ? Colors.white : Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
     );
   }
 
@@ -830,7 +898,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   Widget _personTile(UserModel u) {
     final selected = _selectedIds.contains(u.id);
     return Material(
-      color: Colors.white,
+      color: Colors.white.withValues(alpha: 0.04),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -861,7 +929,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                       style: const TextStyle(
                         fontFamily: 'Alexandria',
                         fontWeight: FontWeight.w600,
-                        color: teal900,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -875,7 +943,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                       style: const TextStyle(
                         fontFamily: 'Alexandria',
                         fontSize: 11.5,
-                        color: AppColors.textOnLightMuted,
+                        color: Stitch.inkMuted,
                       ),
                     ),
                   ],
@@ -920,7 +988,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         MediaQuery.of(context).padding.bottom + 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Stitch.card,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -936,12 +1004,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             LinearProgressIndicator(
               value: _total == 0 ? null : (_sent + _failed) / _total,
               color: teal500,
-              backgroundColor: teal100,
+              backgroundColor: Colors.white.withValues(alpha: 0.12),
             ),
             const SizedBox(height: 8),
             Text(
               'جارٍ الإرسال... ${_sent + _failed} / $_total',
-              style: const TextStyle(fontFamily: 'Alexandria', color: teal900),
+              style: const TextStyle(fontFamily: 'Alexandria', color: Colors.white),
             ),
             const SizedBox(height: 8),
           ],
@@ -951,8 +1019,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             child: ElevatedButton.icon(
               onPressed: _canSend ? _confirmAndSend : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
                 disabledBackgroundColor: Colors.grey[300],
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),

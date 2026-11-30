@@ -2,9 +2,9 @@ import 'package:church/core/blocs/admin_user/admin_user_cubit.dart';
 import 'package:church/core/blocs/admin_user/admin_user_states.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/gender_enum.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:church/modules/Admin/user_management/user_detail_screen.dart';
@@ -13,7 +13,10 @@ import 'package:church/modules/Admin/user_management/registration_requests_scree
 import 'package:church/modules/Admin/user_management/bulk_create_users_screen.dart';
 
 class UserManagementScreen extends StatefulWidget {
-  const UserManagementScreen({super.key});
+  /// Builds the screen's cubit; tests pass one backed by a fake Firestore.
+  final AdminUserCubit Function()? createCubit;
+
+  const UserManagementScreen({super.key, this.createCubit});
 
   @override
   State<UserManagementScreen> createState() => _UserManagementScreenState();
@@ -27,7 +30,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _cubit = AdminUserCubit();
+    _cubit = (widget.createCubit ?? AdminUserCubit.new)();
     _cubit.loadAllUsers();
     _cubit.loadPendingRegistrationRequests();
   }
@@ -43,94 +46,25 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: _cubit,
-      child: ThemedScaffold(
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(120),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [teal900, teal700, teal500],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: teal900.withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.people_rounded,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'إدارة المستخدمين',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'إضافة وتعديل وحذف المستخدمين',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 13,
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: IconButton(
-                        icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                        onPressed: () {
-                          _cubit.loadAllUsers();
-                          _cubit.loadPendingRegistrationRequests();
-                        },
-                        tooltip: 'تحديث',
-                      ),
-                    ),
-                  ],
-                ),
+      child: StitchScaffold(
+        appBar: StitchPageHeader(
+          title: 'إدارة المستخدمين',
+          subtitle: 'إضافة وتعديل وحذف المستخدمين',
+          icon: Icons.people_rounded,
+          actions: [
+            Material(
+              color: Stitch.card,
+              shape: const CircleBorder(),
+              child: IconButton(
+                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                onPressed: () {
+                  _cubit.loadAllUsers();
+                  _cubit.loadPendingRegistrationRequests();
+                },
+                tooltip: 'تحديث',
               ),
             ),
-          ),
+          ],
         ),
         body: Column(
           children: [
@@ -201,12 +135,21 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _searchController,
+                    style: const TextStyle(color: Colors.white),
+                    cursorColor: Stitch.gold,
                     decoration: InputDecoration(
                       hintText: 'بحث عن مستخدم...',
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      hintStyle: const TextStyle(color: Stitch.inkMuted),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: Stitch.aqua,
+                      ),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear_rounded),
+                              icon: const Icon(
+                                Icons.clear_rounded,
+                                color: Stitch.inkMuted,
+                              ),
                               onPressed: () {
                                 _searchController.clear();
                                 _cubit.loadAllUsers();
@@ -214,10 +157,22 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: Colors.grey.shade100,
+                      fillColor: Stitch.card,
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: Stitch.gold),
                       ),
                     ),
                     onChanged: (value) {
@@ -252,14 +207,14 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: red700,
+                                color: red300,
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
                               state.message,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: sage700),
+                              style: const TextStyle(color: Stitch.inkMuted),
                             ),
                             const SizedBox(height: 24),
                             ElevatedButton.icon(
@@ -283,13 +238,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.people_outline, size: 64, color: sage300),
+                            const Icon(Icons.people_outline, size: 64, color: Stitch.inkMuted),
                             const SizedBox(height: 16),
                             const Text(
                               'لا توجد مستخدمين',
                               style: TextStyle(
                                 fontSize: 18,
-                                color: sage700,
+                                color: Stitch.inkMuted,
                               ),
                             ),
                           ],
@@ -309,7 +264,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   return const Center(
                     child: Text(
                       'ابدأ بالبحث عن المستخدمين',
-                      style: TextStyle(color: teal900),
+                      style: TextStyle(color: Stitch.inkMuted),
                     ),
                   );
                 },
@@ -399,14 +354,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   Widget _buildUserCard(UserModel user) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+      decoration: BoxDecoration(
+        color: Stitch.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: () {
           _searchController.clear();
           Navigator.push(
@@ -447,7 +405,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: teal900,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -455,7 +413,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       user.email,
                       style: const TextStyle(
                         fontSize: 14,
-                        color: sage700,
+                        color: Stitch.inkMuted,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -475,10 +433,15 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, color: sage500, size: 20),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Stitch.aqua,
+                size: 18,
+              ),
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -506,7 +469,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         label,
         style: TextStyle(
           fontSize: 12,
-          color: color,
+          // Lightened so the chip reads on the dark Stitch card.
+          color: Color.lerp(color, Colors.white, 0.55),
           fontWeight: FontWeight.w600,
         ),
       ),

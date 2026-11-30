@@ -1,5 +1,5 @@
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
@@ -18,9 +18,11 @@ class ClubSubscriptionScreen extends StatelessWidget {
     final cubit = context.read<ClubCubit>();
     final colorScheme = Theme.of(context).colorScheme;
 
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: const Text('اشتراك النادي'),
+    return StitchScaffold(
+      appBar: const StitchPageHeader(
+        title: 'اشتراك النادي',
+        subtitle: 'حالة اشتراكك في النادي',
+        icon: Icons.card_membership_rounded,
       ),
       body: StreamBuilder<ClubSubscriptionInfo?>(
         stream: cubit.clubSubscriptionInfoStream(),

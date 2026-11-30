@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:church/core/styles/colors.dart';
 
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
@@ -549,6 +550,7 @@ class _GameDetailsScreenState extends State<GameDetailsScreen> {
                                 onPressed: () => Navigator.pop(c2, true),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: Colors.red.shade700,
+                                  foregroundColor: onColorFor(Colors.red.shade700),
                                 ),
                                 child: const Text('إزالة'),
                               ),
@@ -646,7 +648,8 @@ class _GameDetailsScreenState extends State<GameDetailsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700,
+            foregroundColor: onColorFor(Colors.red.shade700),),
             child: const Text('حذف'),
           ),
         ],

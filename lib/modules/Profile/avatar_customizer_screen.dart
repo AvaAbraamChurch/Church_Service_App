@@ -1,9 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:fluttermoji/fluttermoji.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../core/styles/colors.dart';
+
+/// Avatar options not offered in the picker (still render on saved avatars).
+/// `topType` index 2 is the hijab in fluttermoji's TopType list.
+const Map<String, Set<int>> kHiddenAvatarOptions = {
+  'topType': {2},
+};
 
 class AvatarCustomizerScreen extends StatefulWidget {
   final String userId;
@@ -112,147 +119,184 @@ class _AvatarCustomizerScreenState extends State<AvatarCustomizerScreen> {
     }
   }
 
+  Future<void> _reset() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fluttermojiSelectedOptions', _defaultConfig);
+    if (!mounted) return;
+    setState(() => isLoading = true);
+    // Rebuild the customizer so it re-reads the default options.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (mounted) setState(() => isLoading = false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: teal900,
-      appBar: AppBar(
-        backgroundColor: teal900,
-        elevation: 0,
-        title: const Text(
-          'تخصيص الأفاتار',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+    const gold = Color(0xFFD3A34E);
+    const ground = Color(0xFF00222A);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: StitchScaffold(
+        appBar: const StitchPageHeader(
+          title: 'تخصيص الصورة الرمزية',
+          subtitle: 'اختار شكلك',
+          icon: Icons.face_rounded,
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          if (!isLoading)
-            TextButton.icon(
-              onPressed: _saveAvatar,
-              icon: const Icon(Icons.check, color: Colors.white),
-              label: const Text(
-                'حفظ',
-                style: TextStyle(color: Colors.white, fontSize: 16),
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: teal500,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              ),
-            ),
-        ],
-      ),
-      body: isLoading
-          ? Center(
-        child: CircularProgressIndicator(color: teal500),
-      )
-          : Column(
-        children: [
-          // Real-time Avatar Preview
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [teal700, teal500],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            color: const Color(0xF2001A20),
+            child: Row(
               children: [
-                Container(
-                  width: 180,
-                  height: 180,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 15,
-                        spreadRadius: 2,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: FluttermojiCircleAvatar(
-                      backgroundColor: Colors.white,
-                      radius: 90,
+                OutlinedButton.icon(
+                  key: const Key('avatar-reset'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
+                  onPressed: isLoading ? null : _reset,
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('إعادة تعيين'),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'معاينة حية للأفاتار',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('avatar-save'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: gold,
+                      foregroundColor: ground,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: isLoading ? null : _saveAvatar,
+                    icon: const Icon(Icons.check_circle_rounded),
+                    label: const Text(
+                      'حفظ التعديلات',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-
-          // Customizer Options
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.grey[850],
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
+        ),
+        body: isLoading
+            ? const Center(child: CircularProgressIndicator(color: gold))
+            : Column(
+                children: [
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: gold.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '● معاينة حية ومباشرة',
+                      style: TextStyle(
+                        color: gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: 190,
+                    height: 190,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFF1BE66), Color(0xFFB97C3A)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: gold.withValues(alpha: 0.35),
+                          blurRadius: 30,
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: FluttermojiCircleAvatar(
+                        backgroundColor: const Color(0xFF004D56),
+                        radius: 90,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Icon(Icons.tune_rounded, color: gold),
+                        SizedBox(width: 8),
+                        Text(
+                          'أقسام التخصيص',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Color(0xB3004D56),
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(28),
+                          topRight: Radius.circular(28),
+                        ),
+                      ),
+                      child: FluttermojiCustomizer(
+                        scaffoldWidth: MediaQuery.of(context).size.width,
+                        autosave: true,
+                        hiddenOptions: kHiddenAvatarOptions,
+                        theme: FluttermojiThemeData(
+                          boxDecoration: const BoxDecoration(
+                            color: Colors.transparent,
+                          ),
+                          primaryBgColor: const Color(0xFF00313A),
+                          secondaryBgColor: const Color(0xFF004D56),
+                          selectedTileDecoration: BoxDecoration(
+                            color: gold.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: gold, width: 2),
+                          ),
+                          unselectedTileDecoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.1),
+                            ),
+                          ),
+                          labelTextStyle: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          iconColor: gold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              child: FluttermojiCustomizer(
-                scaffoldWidth: MediaQuery.of(context).size.width,
-                autosave: true, // keep config updated internally
-                theme: FluttermojiThemeData(
-                  boxDecoration: BoxDecoration(
-                    color: Colors.grey[850],
-                  ),
-                  primaryBgColor: Colors.grey[800]!,
-                  secondaryBgColor: Colors.grey[700]!,
-                  selectedTileDecoration: BoxDecoration(
-                    color: teal500,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: teal300, width: 2),
-                  ),
-                  unselectedTileDecoration: BoxDecoration(
-                    color: Colors.grey[700],
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey[600]!, width: 1),
-                  ),
-                  labelTextStyle: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  iconColor: teal300,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

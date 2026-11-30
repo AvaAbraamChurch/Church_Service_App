@@ -1,11 +1,13 @@
+import 'package:church/modules/Home/Hymns/hymn_quarters.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:church/core/models/class_mapping/class_mapping_model.dart';
 import 'package:church/core/models/hymn_model.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/services/hymns_service.dart';
 import 'package:church/core/services/notification_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -33,9 +35,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
   final _titleController = TextEditingController();
   final _arabicTitleController = TextEditingController();
   final _copticTitleController = TextEditingController();
-  final _copticArlyricsController = TextEditingController();
-  final _arabicLyricsController = TextEditingController();
-  final _copticLyricsController = TextEditingController();
+  final _lyrics = HymnLyricsController();
   final _audioUrlController = TextEditingController();
   final _videoUrlController = TextEditingController();
   final _orderController = TextEditingController(text: '0');
@@ -102,9 +102,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
     _titleController.dispose();
     _arabicTitleController.dispose();
     _copticTitleController.dispose();
-    _copticArlyricsController.dispose();
-    _arabicLyricsController.dispose();
-    _copticLyricsController.dispose();
+    _lyrics.dispose();
     _audioUrlController.dispose();
     _videoUrlController.dispose();
     _orderController.dispose();
@@ -139,15 +137,9 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
             : _descriptionController.text.trim(),
         arabicTitle: _arabicTitleController.text.trim(),
         copticTitle: _copticTitleController.text.trim(),
-        copticArlyrics: _copticArlyricsController.text.trim().isEmpty
-            ? null
-            : _copticArlyricsController.text.trim(),
-        arabicLyrics: _arabicLyricsController.text.trim().isEmpty
-            ? null
-            : _arabicLyricsController.text.trim(),
-        copticLyrics: _copticLyricsController.text.trim().isEmpty
-            ? null
-            : _copticLyricsController.text.trim(),
+        copticArlyrics: _lyrics.texts.arabized,
+        arabicLyrics: _lyrics.texts.arabic,
+        copticLyrics: _lyrics.texts.coptic,
         audioUrl: _audioUrlController.text.trim().isEmpty
             ? null
             : _audioUrlController.text.trim(),
@@ -215,7 +207,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: AppBar(
         title: const Text(
           'إضافة لحن جديد',
@@ -243,7 +235,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Titles Section
-                  _buildSectionHeader('العناوين'),
+                  HymnFormHeading('العناوين', icon: Icons.title_rounded),
                   _buildTextField(
                     controller: _arabicTitleController,
                     label: 'العنوان بالعربية',
@@ -278,32 +270,16 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                   const SizedBox(height: 32),
 
                   // Lyrics Section
-                  _buildSectionHeader('الكلمات'),
-                  _buildTextField(
-                    controller: _arabicLyricsController,
-                    label: 'الكلمات بالعربية',
-                    hint: 'أدخل كلمات اللحن بالعربية',
-                    maxLines: 8,
+                  HymnFormHeading(
+                    'الكلمات',
+                    icon: Icons.lyrics_rounded,
+                    subtitle: 'كل ربع في كارت: قبطي، معرّب، وعربي',
                   ),
-                  const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _copticLyricsController,
-                    label: 'الكلمات بالقبطية',
-                    hint: 'أدخل كلمات اللحن بالقبطية',
-                    maxLines: 8,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildTextField(
-                    controller: _copticArlyricsController,
-                    label: 'الكلمات - قبطي معرب',
-                    hint: 'أدخل الكلمات بالقبطي المعرب',
-                    maxLines: 8,
-                  ),
-
+                  HymnLyricsEditor(controller: _lyrics),
                   const SizedBox(height: 32),
 
                   // Media URLs Section
-                  _buildSectionHeader('الوسائط'),
+                  HymnFormHeading('الوسائط', icon: Icons.perm_media_rounded),
                   _buildTextField(
                     controller: _audioUrlController,
                     label: 'رابط الصوت',
@@ -323,7 +299,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                   const SizedBox(height: 32),
 
                   // Occasion and Order Section
-                  _buildSectionHeader('التصنيف'),
+                  HymnFormHeading('التصنيف', icon: Icons.category_rounded),
                   _buildTextField(
                     controller: _occasionController,
                     label: 'المناسبة',
@@ -348,7 +324,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                   const SizedBox(height: 32),
 
                   // User Classes Section
-                  _buildSectionHeader('الفصول المتاحة'),
+                  HymnFormHeading('الفصول المتاحة', icon: Icons.groups_rounded),
                   _isLoadingClasses
                       ? Container(
                           padding: const EdgeInsets.all(32),
@@ -396,8 +372,8 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                       : Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(8),
+                            color: Stitch.card,
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _selectedUserClasses.isEmpty
                                   ? Colors.red.withValues(alpha: 0.5)
@@ -423,10 +399,12 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                                     }
                                   });
                                 },
-                                selectedColor: teal500.withValues(alpha: 0.3),
-                                checkmarkColor: teal700,
+                                selectedColor: Stitch.gold,
+                                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                                checkmarkColor: Stitch.ground,
+                                side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
                                 labelStyle: TextStyle(
-                                  color: isSelected ? teal700 : Colors.black87,
+                                  color: isSelected ? Stitch.ground : Colors.white,
                                   fontWeight: isSelected
                                       ? FontWeight.w600
                                       : FontWeight.normal,
@@ -452,8 +430,8 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                     icon: const Icon(Icons.save),
                     label: Text(_isLoading ? 'جاري الحفظ...' : 'حفظ اللحن'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: teal500,
-                      foregroundColor: Colors.white,
+                      backgroundColor: readableFilled(teal500),
+                      foregroundColor: onColorFor(readableFilled(teal500)),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -475,33 +453,6 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
                 child: CircularProgressIndicator(color: teal500),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 24,
-            decoration: BoxDecoration(
-              color: teal500,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: teal700,
-            ),
-          ),
         ],
       ),
     );
@@ -561,6 +512,7 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: OutlinedButton.icon(
+          style: onDarkOutlinedButtonStyle,
           onPressed: busy
               ? null
               : () =>
@@ -592,13 +544,8 @@ class _AddHymnScreenState extends State<AddHymnScreen> {
   }) {
     return TextFormField(
       controller: controller,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.9),
-      ),
+      style: const TextStyle(color: Colors.white, fontSize: 15),
+      decoration: hymnFieldDecoration(label, hint: hint),
       maxLines: maxLines,
       keyboardType: keyboardType,
       validator: validator,

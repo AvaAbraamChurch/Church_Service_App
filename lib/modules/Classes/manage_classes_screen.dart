@@ -1,4 +1,5 @@
 import 'package:church/core/blocs/classes/classes_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/classes/classes_states.dart';
 import 'package:church/core/models/Classes/classes_model.dart';
 import 'package:church/core/models/user/user_model.dart';
@@ -7,6 +8,7 @@ import 'package:church/core/styles/colors.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'transfer_children_screen.dart';
@@ -224,8 +226,8 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                           }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: teal500,
-                          foregroundColor: Colors.white,
+                          backgroundColor: readableFilled(teal500),
+                          foregroundColor: onColorFor(readableFilled(teal500)),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -363,8 +365,8 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                         await _cubit.deleteClass(classToDelete.id!);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: red500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(red500),
+                        foregroundColor: onColorFor(readableFilled(red500)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -411,8 +413,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
     final currentUserId = FirebaseAuth.instance.currentUser?.uid;
 
     if (currentUserId == null) {
-      return Scaffold(
-        backgroundColor: sage50,
+      return StitchScaffold(
         body: const Center(
           child: Text(
             'الرجاء تسجيل الدخول',
@@ -426,8 +427,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
       stream: _usersRepository.getUserByIdStream(currentUserId),
       builder: (context, userSnapshot) {
         if (userSnapshot.connectionState == ConnectionState.waiting) {
-          return Scaffold(
-            backgroundColor: sage50,
+          return StitchScaffold(
             body: const Center(
               child: CircularProgressIndicator(color: teal500),
             ),
@@ -435,8 +435,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         }
 
         if (userSnapshot.hasError || !userSnapshot.hasData) {
-          return Scaffold(
-            backgroundColor: sage50,
+          return StitchScaffold(
             body: const Center(
               child: Text(
                 'حدث خطأ في تحميل البيانات',
@@ -450,16 +449,11 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
 
         // Check permission
         if (!_hasPermission(currentUser)) {
-          return Scaffold(
-            backgroundColor: sage50,
-            appBar: AppBar(
-              title: const Text(
-                'إدارة الأسر',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              backgroundColor: teal500,
-              centerTitle: true,
-              elevation: 0,
+          return StitchScaffold(
+            appBar: StitchPageHeader(
+              title: 'إدارة الأسر',
+              subtitle: 'الأسر والفصول والخدام',
+              icon: Icons.groups_rounded,
             ),
             body: Center(
               child: Column(
@@ -468,7 +462,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                   Icon(
                     Icons.lock_outline,
                     size: 80,
-                    color: Colors.grey[400],
+                    color: Stitch.inkMuted,
                   ),
                   const SizedBox(height: 20),
                   const Text(
@@ -520,19 +514,11 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
               }
             },
             builder: (context, state) {
-              return Scaffold(
-                backgroundColor: sage50,
-                appBar: AppBar(
-                  title: const Text(
-                    'إدارة الأسر',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 22,
-                    ),
-                  ),
-                  backgroundColor: teal500,
-                  centerTitle: true,
-                  elevation: 0,
+              return StitchScaffold(
+                appBar: StitchPageHeader(
+                  title: 'إدارة الأسر',
+                  subtitle: 'الأسر والفصول والخدام',
+                  icon: Icons.groups_rounded,
                   actions: [
                     IconButton(
                       onPressed: () => Navigator.push(
@@ -612,7 +598,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                             Icon(
                               Icons.folder_open,
                               size: 80,
-                              color: Colors.grey[400],
+                              color: Stitch.inkMuted,
                             ),
                             const SizedBox(height: 20),
                             const Text(
@@ -642,7 +628,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                           margin: const EdgeInsets.only(bottom: 16),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [Colors.white, sage50.withValues(alpha: 0.3)],
+                              colors: [Stitch.card, Stitch.card],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -702,7 +688,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                                             style: const TextStyle(
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold,
-                                              color: teal700,
+                                              color: Stitch.aqua,
                                             ),
                                             textAlign: TextAlign.right,
                                           ),
@@ -713,7 +699,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                                               classItem.description!,
                                               style: TextStyle(
                                                 fontSize: 14,
-                                                color: Colors.grey[600],
+                                                color: Stitch.inkMuted,
                                               ),
                                               textAlign: TextAlign.right,
                                             ),

@@ -258,6 +258,7 @@ Future<void> showPointsSyncDialog(BuildContext context) async {
                     onPressed: () => Navigator.of(ctx).pop(),
                     style: TextButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

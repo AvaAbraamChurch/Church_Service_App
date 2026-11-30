@@ -1,4 +1,5 @@
 import 'package:church/core/styles/colors.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -470,7 +471,8 @@ class _RequestCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => cubit.approveClubSubscriptionRequest(request: request),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D9488),
+                    backgroundColor: readableFilled(const Color(0xFF0D9488)),
+                    foregroundColor: onColorFor(readableFilled(const Color(0xFF0D9488))),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),

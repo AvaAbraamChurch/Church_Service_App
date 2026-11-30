@@ -70,6 +70,45 @@ function planUpdates(docs, usersById, ownerField) {
 }
 
 /**
+ * Orders: docs [{id, data}] where data.userId is the buyer and the stamp lives
+ * in data.metadata.{userClass,userGender}. Orders follow the buyer's CURRENT
+ * canonical family (same semantics as planUpdates / FamilyRestampService).
+ * - buyer with a class: rewritten whenever either stamp field !== canonical.
+ * - orphan / classless buyer: any existing stamp is cleaned in place (class
+ *   trimmed, gender canonicalised) and listed in `cleanups`; the order is
+ *   still reported in orphanIds / noClassIds, and in unstampedIds when it has
+ *   no usable stamp at all.
+ * updates/cleanups items: {id, userClass, userGender}.
+ */
+function planOrderUpdates(docs, usersById) {
+  const asStampDocs = (docs || []).map(({ id, data }) => {
+    const d = data || {};
+    const meta = d.metadata || {};
+    return {
+      id,
+      data: { userId: d.userId, userClass: meta.userClass, userGender: meta.userGender },
+    };
+  });
+  const plan = planUpdates(asStampDocs, usersById, 'userId');
+  const byId = new Map(asStampDocs.map((d) => [d.id, d.data]));
+  const cleanups = [];
+  const unstampedIds = [];
+  for (const id of [...plan.orphanIds, ...plan.noClassIds]) {
+    const cur = byId.get(id);
+    const userClass = String(cur.userClass ?? '').trim();
+    if (!userClass) {
+      unstampedIds.push(id);
+      continue;
+    }
+    const userGender = canonicalGender(cur.userGender);
+    if (cur.userClass !== userClass || cur.userGender !== userGender) {
+      cleanups.push({ id, userClass, userGender });
+    }
+  }
+  return { ...plan, cleanups, unstampedIds };
+}
+
+/**
  * Users whose stored userClass / gender differ from canonical.
  * -> {updates: [{id, userClass, gender}], unparseableGender: [id]}
  * Updates carry the canonical values; a value is null when there is nothing
@@ -99,4 +138,10 @@ function planUserNormalization(usersById) {
   return { updates, unparseableGender };
 }
 
-module.exports = { canonicalGender, stampFromUser, planUpdates, planUserNormalization };
+module.exports = {
+  canonicalGender,
+  stampFromUser,
+  planUpdates,
+  planOrderUpdates,
+  planUserNormalization,
+};

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:church/core/utils/remote%20config/remote_config.dart';
 import 'package:church/core/styles/theme.dart' as app_theme;
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 
 class ThemeProvider extends ChangeNotifier {
   final RemoteConfigService _remoteConfigService = RemoteConfigService();
@@ -67,112 +69,13 @@ class ThemeProvider extends ChangeNotifier {
 
   /// Build theme from Remote Config values
   ThemeData _buildThemeFromRemoteConfig() {
-    final primaryColor = _remoteConfigService.primaryColor;
-    final secondaryColor = _remoteConfigService.secondaryColor;
-    final scaffoldBgColor = _remoteConfigService.scaffoldBackgroundColor;
-    final appBarBgColor = _remoteConfigService.appBarBackgroundColor;
-    final fontFamily = _remoteConfigService.fontFamily;
-    final isDarkMode = _remoteConfigService.isDarkMode;
-
-    return ThemeData(
-      brightness: isDarkMode ? Brightness.dark : Brightness.light,
-      drawerTheme: DrawerThemeData(
-        backgroundColor: secondaryColor,
-      ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
-          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
-        },
-      ),
-      colorSchemeSeed: primaryColor,
-      scaffoldBackgroundColor: scaffoldBgColor,
-      fontFamily: fontFamily,
-      appBarTheme: AppBarTheme(
-        titleSpacing: 20.0,
-        backgroundColor: appBarBgColor,
-        elevation: 0.0,
-        titleTextStyle: TextStyle(
-          color: isDarkMode ? Colors.white : Colors.black,
-          fontSize: 20.0,
-          fontWeight: FontWeight.bold,
-          fontFamily: fontFamily,
-        ),
-        iconTheme: IconThemeData(
-          color: isDarkMode ? Colors.white : Colors.black,
-        ),
-      ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: primaryColor,
-        unselectedItemColor: Colors.grey,
-        backgroundColor: secondaryColor,
-        elevation: 20.0,
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: secondaryColor,
-        shape: const CircleBorder(),
-      ),
-      textTheme: TextTheme(
-        displayLarge: TextStyle(fontFamily: fontFamily),
-        displayMedium: TextStyle(fontFamily: fontFamily),
-        displaySmall: TextStyle(fontFamily: fontFamily),
-        headlineLarge: TextStyle(fontFamily: fontFamily),
-        headlineMedium: TextStyle(fontFamily: fontFamily),
-        headlineSmall: TextStyle(fontFamily: fontFamily),
-        titleLarge: TextStyle(fontFamily: fontFamily),
-        titleMedium: TextStyle(fontFamily: fontFamily),
-        titleSmall: TextStyle(fontFamily: fontFamily),
-        bodyLarge: TextStyle(fontFamily: fontFamily),
-        bodyMedium: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 14.0,
-          color: isDarkMode ? Colors.white : Colors.white,
-        ),
-        bodySmall: TextStyle(fontFamily: fontFamily),
-        labelLarge: TextStyle(fontFamily: fontFamily),
-        labelMedium: TextStyle(fontFamily: fontFamily),
-        labelSmall: TextStyle(fontFamily: fontFamily),
-      ),
-      buttonTheme: ButtonThemeData(
-        buttonColor: primaryColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10.0),
-        ),
-        textTheme: ButtonTextTheme.primary,
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 50),
-          backgroundColor: primaryColor,
-          foregroundColor: isDarkMode ? Colors.white : Colors.black,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          textStyle: TextStyle(
-            fontSize: 18.0,
-            fontWeight: FontWeight.bold,
-            fontFamily: fontFamily,
-          ),
-        ),
-      ),
-      tabBarTheme: TabBarThemeData(
-        labelColor: isDarkMode ? Colors.white : Colors.white,
-        unselectedLabelColor: isDarkMode ? Colors.white70 : Colors.white70,
-        labelStyle: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          fontFamily: fontFamily,
-        ),
-        unselectedLabelStyle: TextStyle(
-          fontSize: 14,
-          fontFamily: fontFamily,
-        ),
-        indicator: const UnderlineTabIndicator(
-          borderSide: BorderSide(color: Colors.white, width: 2.0),
-          insets: EdgeInsets.symmetric(horizontal: 16.0),
-        ),
-      ),
+    return buildRemoteTheme(
+      _remoteConfigService.primaryColor,
+      _remoteConfigService.secondaryColor,
+      scaffoldBackgroundColor: _remoteConfigService.scaffoldBackgroundColor,
+      appBarBackgroundColor: _remoteConfigService.appBarBackgroundColor,
+      fontFamily: _remoteConfigService.fontFamily,
+      isDarkMode: _remoteConfigService.isDarkMode,
     );
   }
 
@@ -193,3 +96,123 @@ class ThemeProvider extends ChangeNotifier {
   }
 }
 
+/// Pure builder for the Remote-Config theme (testable without Firebase).
+ThemeData buildRemoteTheme(
+  Color primaryColor,
+  Color secondaryColor, {
+  Color scaffoldBackgroundColor = teal900,
+  Color appBarBackgroundColor = teal100,
+  String fontFamily = 'Alexandria',
+  bool isDarkMode = false,
+}) {
+  final theme = ThemeData(
+    brightness: isDarkMode ? Brightness.dark : Brightness.light,
+    drawerTheme: DrawerThemeData(
+      backgroundColor: secondaryColor,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+      },
+    ),
+    colorSchemeSeed: primaryColor,
+    scaffoldBackgroundColor: scaffoldBackgroundColor,
+    fontFamily: fontFamily,
+    appBarTheme: AppBarTheme(
+      titleSpacing: 20.0,
+      backgroundColor: appBarBackgroundColor,
+      elevation: 0.0,
+      titleTextStyle: TextStyle(
+        color: isDarkMode ? Colors.white : Colors.black,
+        fontSize: 20.0,
+        fontWeight: FontWeight.bold,
+        fontFamily: fontFamily,
+      ),
+      iconTheme: IconThemeData(
+        color: isDarkMode ? Colors.white : Colors.black,
+      ),
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      type: BottomNavigationBarType.fixed,
+      selectedItemColor: primaryColor,
+      unselectedItemColor: Colors.grey,
+      backgroundColor: secondaryColor,
+      elevation: 20.0,
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: secondaryColor,
+      shape: const CircleBorder(),
+    ),
+    textTheme: TextTheme(
+      displayLarge: TextStyle(fontFamily: fontFamily),
+      displayMedium: TextStyle(fontFamily: fontFamily),
+      displaySmall: TextStyle(fontFamily: fontFamily),
+      headlineLarge: TextStyle(fontFamily: fontFamily),
+      headlineMedium: TextStyle(fontFamily: fontFamily),
+      headlineSmall: TextStyle(fontFamily: fontFamily),
+      titleLarge: TextStyle(fontFamily: fontFamily),
+      titleMedium: TextStyle(fontFamily: fontFamily),
+      titleSmall: TextStyle(fontFamily: fontFamily),
+      bodyLarge: TextStyle(fontFamily: fontFamily),
+      bodyMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 14.0,
+        color: isDarkMode ? Colors.white : Colors.white,
+      ),
+      bodySmall: TextStyle(fontFamily: fontFamily),
+      labelLarge: TextStyle(fontFamily: fontFamily),
+      labelMedium: TextStyle(fontFamily: fontFamily),
+      labelSmall: TextStyle(fontFamily: fontFamily),
+    ),
+    buttonTheme: ButtonThemeData(
+      buttonColor: primaryColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10.0),
+      ),
+      textTheme: ButtonTextTheme.primary,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 50),
+        backgroundColor: primaryColor,
+        foregroundColor: onColorFor(primaryColor),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10.0),
+        ),
+        textStyle: TextStyle(
+          fontSize: 18.0,
+          fontWeight: FontWeight.bold,
+          fontFamily: fontFamily,
+        ),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: isDarkMode ? Colors.white : Colors.white,
+      unselectedLabelColor: isDarkMode ? Colors.white70 : Colors.white70,
+      labelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.bold,
+        fontFamily: fontFamily,
+      ),
+      unselectedLabelStyle: TextStyle(
+        fontSize: 14,
+        fontFamily: fontFamily,
+      ),
+      indicator: const UnderlineTabIndicator(
+        borderSide: BorderSide(color: Colors.white, width: 2.0),
+        insets: EdgeInsets.symmetric(horizontal: 16.0),
+      ),
+    ),
+  );
+
+  return withReadableButtons(
+    theme,
+    filled: primaryColor,
+    fab: secondaryColor,
+    surface: theme.dialogTheme.backgroundColor ??
+        theme.colorScheme.surfaceContainerHigh,
+    link: primaryColor,
+    fontFamily: fontFamily,
+  );
+}

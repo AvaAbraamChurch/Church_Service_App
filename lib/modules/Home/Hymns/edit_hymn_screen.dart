@@ -1,10 +1,12 @@
+import 'package:church/modules/Home/Hymns/hymn_quarters.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'dart:io';
 
 import 'package:church/core/models/hymn_model.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
 import 'package:church/core/services/hymns_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -34,9 +36,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
   final _titleController = TextEditingController();
   final _arabicTitleController = TextEditingController();
   final _copticTitleController = TextEditingController();
-  final _copticArlyricsController = TextEditingController();
-  final _arabicLyricsController = TextEditingController();
-  final _copticLyricsController = TextEditingController();
+  final _lyrics = HymnLyricsController();
   final _audioUrlController = TextEditingController();
   final _videoUrlController = TextEditingController();
   final _orderController = TextEditingController();
@@ -136,9 +136,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
     _titleController.dispose();
     _arabicTitleController.dispose();
     _copticTitleController.dispose();
-    _copticArlyricsController.dispose();
-    _arabicLyricsController.dispose();
-    _copticLyricsController.dispose();
+    _lyrics.dispose();
     _audioUrlController.dispose();
     _videoUrlController.dispose();
     _orderController.dispose();
@@ -154,9 +152,11 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
       _arabicTitleController.text = hymn.arabicTitle;
       _descriptionController.text = hymn.description ?? '';
       _copticTitleController.text = hymn.copticTitle;
-      _copticArlyricsController.text = hymn.copticArlyrics ?? '';
-      _arabicLyricsController.text = hymn.arabicLyrics ?? '';
-      _copticLyricsController.text = hymn.copticLyrics ?? '';
+      _lyrics.load(
+        coptic: hymn.copticLyrics,
+        arabized: hymn.copticArlyrics,
+        arabic: hymn.arabicLyrics,
+      );
       _audioUrlController.text = hymn.audioUrl ?? '';
       _videoUrlController.text = hymn.videoUrl ?? '';
       _orderController.text = hymn.order.toString();
@@ -202,15 +202,9 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
             : _descriptionController.text.trim(),
         arabicTitle: _arabicTitleController.text.trim(),
         copticTitle: _copticTitleController.text.trim(),
-        copticArlyrics: _copticArlyricsController.text.trim().isEmpty
-            ? null
-            : _copticArlyricsController.text.trim(),
-        arabicLyrics: _arabicLyricsController.text.trim().isEmpty
-            ? null
-            : _arabicLyricsController.text.trim(),
-        copticLyrics: _copticLyricsController.text.trim().isEmpty
-            ? null
-            : _copticLyricsController.text.trim(),
+        copticArlyrics: _lyrics.texts.arabized,
+        arabicLyrics: _lyrics.texts.arabic,
+        copticLyrics: _lyrics.texts.coptic,
         audioUrl: _audioUrlController.text.trim().isEmpty
             ? null
             : _audioUrlController.text.trim(),
@@ -276,7 +270,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: readableOn(dialogSurfaceOf(context), Colors.red.shade700)),
             child: const Text('حذف'),
           ),
         ],
@@ -321,7 +315,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: AppBar(
         title: const Text('تعديل لحن', style: TextStyle(color: Colors.white)),
         centerTitle: true,
@@ -372,7 +366,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                       if (hymns.isEmpty) {
                         return const Text(
                           'لا توجد ألحان متاحة',
-                          style: TextStyle(fontSize: 16),
+                          style: TextStyle(fontSize: 16, color: Colors.white),
                           textAlign: TextAlign.center,
                         );
                       }
@@ -402,7 +396,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                     Icon(
                                       Icons.filter_list,
                                       size: 16,
-                                      color: teal700,
+                                      color: Stitch.aqua,
                                     ),
                                     const SizedBox(width: 8),
                                     Flexible(
@@ -410,7 +404,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                         'الألحان المتاحة لفصلك: $_currentUserClass',
                                         style: TextStyle(
                                           fontSize: 13,
-                                          color: teal700,
+                                          color: Stitch.aqua,
                                           fontWeight: FontWeight.w600,
                                         ),
                                         overflow: TextOverflow.ellipsis,
@@ -433,7 +427,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                               children: [
                                 Icon(
                                   Icons.info_outline,
-                                  color: teal700,
+                                  color: Stitch.aqua,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
@@ -441,6 +435,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                   child: Text(
                                     'اختر اللحن الذي تريد تعديله',
                                     style: TextStyle(
+                                      color: Colors.white,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -451,16 +446,12 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                           ),
                           const SizedBox(height: 16),
                           DropdownButtonFormField<String>(
-                            decoration: InputDecoration(
-                              labelText: 'اختر اللحن',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8.0),
-                              ),
-                              filled: true,
-                              fillColor: Colors.white.withValues(alpha: 0.9),
-                            ),
+                            decoration: hymnFieldDecoration('اختر اللحن'),
+                            dropdownColor: Stitch.ground,
+                            style: const TextStyle(color: Colors.white),
                             isExpanded: true,
-                            hint: const Text('اختر لحناً من القائمة'),
+                            hint: const Text('اختر لحناً من القائمة',
+                                style: TextStyle(color: Colors.white70)),
                             items: hymns.map((hymn) {
                               return DropdownMenuItem<String>(
                                 value: hymn.id,
@@ -507,7 +498,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.edit, color: teal700, size: 20),
+                                Icon(Icons.edit, color: Stitch.aqua, size: 20),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -515,7 +506,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: teal700,
+                                      color: Stitch.aqua,
                                     ),
                                   ),
                                 ),
@@ -536,7 +527,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                           const SizedBox(height: 24),
 
                           // Titles Section
-                          _buildSectionHeader('العناوين'),
+                          HymnFormHeading('العناوين', icon: Icons.title_rounded),
                           _buildTextField(
                             controller: _arabicTitleController,
                             label: 'العنوان بالعربية',
@@ -571,32 +562,16 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                           const SizedBox(height: 32),
 
                           // Lyrics Section
-                          _buildSectionHeader('الكلمات'),
-                          _buildTextField(
-                            controller: _arabicLyricsController,
-                            label: 'الكلمات بالعربية',
-                            hint: 'أدخل كلمات اللحن بالعربية',
-                            maxLines: 8,
+                          HymnFormHeading(
+                            'الكلمات',
+                            icon: Icons.lyrics_rounded,
+                            subtitle: 'كل ربع في كارت: قبطي، معرّب، وعربي',
                           ),
-                          const SizedBox(height: 16),
-                          _buildTextField(
-                            controller: _copticLyricsController,
-                            label: 'الكلمات بالقبطية',
-                            hint: 'أدخل كلمات اللحن بالقبطية',
-                            maxLines: 8,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildTextField(
-                            controller: _copticArlyricsController,
-                            label: 'الكلمات - قبطي معرب',
-                            hint: 'أدخل الكلمات بالقبطي المعرب',
-                            maxLines: 8,
-                          ),
-
+                          HymnLyricsEditor(controller: _lyrics),
                           const SizedBox(height: 32),
 
                           // Media URLs Section
-                          _buildSectionHeader('الوسائط'),
+                          HymnFormHeading('الوسائط', icon: Icons.perm_media_rounded),
                           _buildTextField(
                             controller: _audioUrlController,
                             label: 'رابط الصوت',
@@ -622,7 +597,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                           const SizedBox(height: 32),
 
                           // Occasion and Order Section
-                          _buildSectionHeader('التصنيف'),
+                          HymnFormHeading('التصنيف', icon: Icons.category_rounded),
                           _buildTextField(
                             controller: _occasionController,
                             label: 'المناسبة',
@@ -647,7 +622,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                           const SizedBox(height: 32),
 
                           // User Classes Section
-                          _buildSectionHeader('الفصول المتاحة'),
+                          HymnFormHeading('الفصول المتاحة', icon: Icons.groups_rounded),
                           _isLoadingClasses
                               ? Container(
                                   padding: const EdgeInsets.all(32),
@@ -773,7 +748,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                   icon: const Icon(Icons.delete),
                                   label: const Text('حذف اللحن'),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.red,
+                                    foregroundColor: readableOn(AppColors.background, Colors.red),
                                     side: const BorderSide(color: Colors.red),
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 16,
@@ -796,8 +771,8 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
                                         : 'حفظ التعديلات',
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: teal500,
-                                    foregroundColor: Colors.white,
+                                    backgroundColor: readableFilled(teal500),
+                                    foregroundColor: onColorFor(readableFilled(teal500)),
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 16,
                                     ),
@@ -854,33 +829,6 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 24,
-            decoration: BoxDecoration(
-              color: teal500,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: teal700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _pickAndUploadMedia({
     required TextEditingController controller,
     required bool isVideo,
@@ -932,6 +880,7 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: OutlinedButton.icon(
+          style: onDarkOutlinedButtonStyle,
           onPressed: busy
               ? null
               : () => _pickAndUploadMedia(
@@ -965,13 +914,8 @@ class _EditHymnScreenState extends State<EditHymnScreen> {
   }) {
     return TextFormField(
       controller: controller,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.9),
-      ),
+      style: const TextStyle(color: Colors.white, fontSize: 15),
+      decoration: hymnFieldDecoration(label, hint: hint),
       maxLines: maxLines,
       keyboardType: keyboardType,
       validator: validator,

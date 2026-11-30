@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class SupabaseEndAllGamesService {
@@ -22,7 +24,7 @@ class SupabaseEndAllGamesService {
     );
     if (fromDefine.isNotEmpty) return fromDefine;
 
-    final fromProcess = Platform.environment['SUPABASE_END_ALL_GAMES_URL'];
+    final fromProcess = kIsWeb ? null : Platform.environment['SUPABASE_END_ALL_GAMES_URL'];
     if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
 
     return 'https://pfytemzrsgcptoxqywjs.supabase.co/functions/v1/end-all-games';
@@ -32,7 +34,7 @@ class SupabaseEndAllGamesService {
     const fromDefine = String.fromEnvironment('ADMIN_API_KEY', defaultValue: '');
     if (fromDefine.isNotEmpty) return fromDefine;
 
-    final fromProcess = Platform.environment['ADMIN_API_KEY'];
+    final fromProcess = kIsWeb ? null : Platform.environment['ADMIN_API_KEY'];
     if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
 
     return '';

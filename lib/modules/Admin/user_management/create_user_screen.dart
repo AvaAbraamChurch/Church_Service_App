@@ -1,11 +1,12 @@
 import 'package:church/core/blocs/admin_user/admin_user_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/admin_user/admin_user_states.dart';
 import 'package:church/core/models/class_mapping/class_mapping_model.dart';
 import 'package:church/core/repositories/admin_repository.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -113,10 +114,11 @@ class _CreateUserBodyState extends State<_CreateUserBody> {
       },
       builder: (context, state) {
         final isLoading = state is AdminUserLoading;
-        return ThemedScaffold(
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(110),
-            child: _AppHeader(),
+        return StitchScaffold(
+          appBar: const StitchPageHeader(
+            title: 'إضافة مستخدم جديد',
+            subtitle: 'البيانات تُولَّد تلقائياً',
+            icon: Icons.person_add_rounded,
           ),
           body: Directionality(
             textDirection: TextDirection.rtl,
@@ -247,8 +249,8 @@ class _CreateUserBodyState extends State<_CreateUserBody> {
                       label: Text(
                           isLoading ? 'جارٍ الإنشاء...' : 'إنشاء المستخدم'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                         padding:
                             const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -342,77 +344,6 @@ class _CreateUserBodyState extends State<_CreateUserBody> {
 
 // ── Widgets ────────────────────────────────────────────────────────────────────
 
-class _AppHeader extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [teal700, teal500, teal300],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: teal700.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                onPressed: () => Navigator.pop(context),
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.person_add_rounded,
-                              color: Colors.white, size: 24),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          'إضافة مستخدم جديد',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'البيانات تُولَّد تلقائياً',
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 48),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _SectionLabel extends StatelessWidget {
   final String text;

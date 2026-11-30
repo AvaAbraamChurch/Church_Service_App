@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/models/registration_request_model.dart';
 import '../../../core/styles/colors.dart';
@@ -259,8 +260,8 @@ class RegistrationStatusScreen extends StatelessWidget {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: buttonColor,
-          foregroundColor: Colors.white,
+          backgroundColor: readableFilled(buttonColor),
+          foregroundColor: onColorFor(readableFilled(buttonColor)),
           padding: const EdgeInsets.symmetric(vertical: 16),
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -314,8 +315,8 @@ class RegistrationStatusScreen extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => LoginScreen()),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 32),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),

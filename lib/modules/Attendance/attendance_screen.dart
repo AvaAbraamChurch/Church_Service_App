@@ -3,6 +3,7 @@ import 'package:church/core/blocs/attendance/attendance_states.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/services/notification_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
@@ -501,7 +502,8 @@ class _ErrorState extends StatelessWidget {
                       fontFamily: 'Alexandria',
                       fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
                 padding: const EdgeInsets.symmetric(
                     horizontal: 28, vertical: 14),
                 shape: RoundedRectangleBorder(

@@ -1,12 +1,13 @@
 import 'package:church/core/models/bible/bible_models.dart';
+import 'package:church/core/models/bible/bible_sections.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/bible_repository.dart';
 import 'package:church/core/styles/app_dimens.dart';
-import 'package:church/core/styles/colors.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/bible/arabic_text.dart';
 import 'package:flutter/material.dart';
 
+import '../stitch_widgets.dart';
 import 'bible_reader_screen.dart';
 import 'bible_search_screen.dart';
 import 'bible_widgets.dart';
@@ -41,7 +42,9 @@ class BibleHomeScreen extends StatelessWidget {
                   icon: const Icon(Icons.search),
                   onPressed: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const BibleSearchScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const BibleSearchScreen(),
+                    ),
                   ),
                 ),
               ],
@@ -49,7 +52,8 @@ class BibleHomeScreen extends StatelessWidget {
             body: BibleDataBuilder(
               builder: (context, data) => _HomeBody(
                 bible: data.bible,
-                header: header ??
+                header:
+                    header ??
                     (user == null
                         ? null
                         : Column(
@@ -80,6 +84,7 @@ class _HomeBody extends StatefulWidget {
 
 class _HomeBodyState extends State<_HomeBody> {
   BiblePassage? _last;
+  Map<String, int> _read = const {};
 
   @override
   void initState() {
@@ -89,14 +94,21 @@ class _HomeBodyState extends State<_HomeBody> {
 
   Future<void> _refreshLast() async {
     final l = await BiblePrefs.lastRead();
-    if (mounted) setState(() => _last = l);
+    final r = await BiblePrefs.readCounts(widget.bible.books.map((b) => b.id));
+    if (mounted) {
+      setState(() {
+        _last = l;
+        _read = r;
+      });
+    }
   }
 
   Future<void> _open(String bookId, int chapter) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-          builder: (_) => BibleReaderScreen(bookId: bookId, chapter: chapter)),
+        builder: (_) => BibleReaderScreen(bookId: bookId, chapter: chapter),
+      ),
     );
     _refreshLast();
   }
@@ -109,10 +121,22 @@ class _HomeBodyState extends State<_HomeBody> {
     if (n != null) await _open(book.id, n);
   }
 
+  /// Quick picks under the search bar (only those present in the asset).
+  static const _suggestions = [
+    ('مزمور ٢٣', 'PSA', 23),
+    ('يوحنا ٣', 'JHN', 3),
+    ('متى ٥', 'MAT', 5),
+    ('التكوين ١', 'GEN', 1),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final ot = widget.bible.books.where((b) => b.testament == Testament.old).toList();
-    final nt = widget.bible.books.where((b) => b.testament == Testament.newT).toList();
+    final ot = widget.bible.books
+        .where((b) => b.testament == Testament.old)
+        .toList();
+    final nt = widget.bible.books
+        .where((b) => b.testament == Testament.newT)
+        .toList();
     final last = _last;
     final lastBook = last == null ? null : widget.bible.book(last.bookId);
 
@@ -120,70 +144,68 @@ class _HomeBodyState extends State<_HomeBody> {
       headerSliverBuilder: (context, _) => [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _searchBar(context),
+                const SizedBox(height: 10),
+                _suggestionRow(),
                 if (lastBook != null) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 16),
                   _continueCard(lastBook, last!.chapter),
                 ],
                 if (widget.header != null) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 16),
                   widget.header!,
                 ],
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 16),
               ],
             ),
           ),
         ),
         SliverPersistentHeader(
           pinned: true,
-          delegate: _TabsHeader(),
+          delegate: _TabsHeader(ot.length, nt.length),
         ),
       ],
-      body: Container(
-        color: BibleStyle.page,
-        child: TabBarView(
-          children: [
-            _bookList(ot),
-            _bookList(nt),
-          ],
-        ),
+      body: TabBarView(
+        children: [
+          _sections(ot, oldTestamentSections),
+          _sections(nt, newTestamentSections),
+        ],
       ),
     );
   }
 
   Widget _searchBar(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: AppRadius.card,
-      elevation: 0,
+      color: Stitch.card,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: AppRadius.card,
+        key: const Key('bible-search'),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const BibleSearchScreen()),
         ),
         child: const Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md + 2),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(Icons.search, color: teal600),
-              SizedBox(width: AppSpacing.md),
+              Icon(Icons.search, color: Stitch.aqua),
+              SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'ابحث بكلمة أو بشاهد… «يو ٣: ١٦»',
+                  'ابحث في أسفار وآيات الكتاب المقدس…',
                   style: TextStyle(
-                      fontFamily: BibleStyle.uiFont,
-                      fontSize: 14,
-                      color: AppColors.textOnLightMuted),
+                    fontFamily: BibleStyle.uiFont,
+                    fontSize: 14,
+                    color: Stitch.inkMuted,
+                  ),
                 ),
               ),
-              Icon(Icons.tune, color: teal300, size: 20),
+              Icon(Icons.tune, color: Stitch.aqua, size: 20),
             ],
           ),
         ),
@@ -191,120 +213,279 @@ class _HomeBodyState extends State<_HomeBody> {
     );
   }
 
-  Widget _continueCard(BibleBook book, int chapter) {
-    return Material(
-      color: AppColors.accent,
-      borderRadius: AppRadius.card,
-      child: InkWell(
-        borderRadius: AppRadius.card,
-        onTap: () => _open(book.id, chapter),
-        child: Padding(
-          padding: AppSpacing.card,
-          child: Row(
-            children: [
-              const Icon(Icons.bookmark_rounded, color: Colors.white, size: 28),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('تابع القراءة',
-                        style: TextStyle(
-                            fontFamily: BibleStyle.uiFont,
-                            fontSize: 12,
-                            color: Colors.white70)),
-                    Text(
-                      book.id == 'PSA'
-                          ? 'المزمور ${toArabicDigits(chapter)}'
-                          : '${book.name} ${toArabicDigits(chapter)}',
-                      style: const TextStyle(
-                          fontFamily: BibleStyle.uiFont,
-                          fontSize: 16,
-                          color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_left, color: Colors.white),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bookList(List<BibleBook> books) {
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.huge),
-      itemCount: books.length,
-      separatorBuilder: (_, __) =>
-          const Divider(height: 1, color: Color(0x14000000)),
-      itemBuilder: (context, i) {
-        final b = books[i];
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          leading: CircleAvatar(
-            radius: 20,
-            backgroundColor: b.isDeutero ? brown100 : teal50,
-            child: Text(
-              b.info.abbr.replaceAll(RegExp(r'[0-9]'), ''),
-              style: TextStyle(
-                fontFamily: BibleStyle.uiFont,
-                fontSize: 12,
-                color: b.isDeutero ? brown700 : teal700,
+  Widget _suggestionRow() {
+    final present = {for (final b in widget.bible.books) b.id: b};
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          const Padding(
+            padding: EdgeInsetsDirectional.only(end: 8),
+            child: Center(
+              child: Text(
+                'اقتراحات:',
+                style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
               ),
             ),
           ),
-          title: Text(
-            b.name,
-            style: const TextStyle(
-                fontFamily: BibleStyle.uiFont, fontSize: 15, color: teal900),
-          ),
-          subtitle: Text(
-            '${toArabicDigits(b.chapters.length)} '
-            '${b.id == 'PSA' ? 'مزمور' : 'أصحاح'}'
-            '${b.isDeutero ? ' • قانوني ثانٍ' : ''}',
-            style: const TextStyle(
-                fontFamily: BibleStyle.uiFont,
-                fontSize: 11,
-                color: AppColors.textOnLightMuted),
-          ),
-          trailing: const Icon(Icons.chevron_left, color: teal300),
-          onTap: () => _openBook(b),
-        );
-      },
-    );
-  }
-}
-
-class _TabsHeader extends SliverPersistentHeaderDelegate {
-  @override
-  double get minExtent => 48;
-  @override
-  double get maxExtent => 48;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: BibleStyle.page,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: const TabBar(
-        labelColor: teal800,
-        unselectedLabelColor: AppColors.textOnLightMuted,
-        indicatorColor: AppColors.accentDark,
-        labelStyle: TextStyle(fontFamily: BibleStyle.uiFont, fontSize: 14),
-        tabs: [
-          Tab(text: 'العهد القديم'),
-          Tab(text: 'العهد الجديد'),
+          for (final (label, id, ch) in _suggestions)
+            if ((present[id]?.chapters.length ?? 0) >= ch)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ActionChip(
+                  key: Key('bible-suggest-$id'),
+                  avatar: const Icon(
+                    Icons.auto_stories_outlined,
+                    size: 14,
+                    color: Stitch.gold,
+                  ),
+                  label: Text(label),
+                  labelStyle: const TextStyle(
+                    color: Stitch.ink,
+                    fontSize: 12,
+                    fontFamily: BibleStyle.uiFont,
+                  ),
+                  backgroundColor: Stitch.card,
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  onPressed: () => _open(id, ch),
+                ),
+              ),
         ],
       ),
     );
   }
 
+  Widget _continueCard(BibleBook book, int chapter) {
+    final total = book.chapters.length;
+    final read = _read[book.id] ?? 0;
+    final title = book.id == 'PSA'
+        ? 'المزمور ${toArabicDigits(chapter)}'
+        : '${book.info.fullName} • الإصحاح ${toArabicDigits(chapter)}';
+    return StitchCard(
+      key: const Key('bible-continue'),
+      highlighted: true,
+      onTap: () => _open(book.id, chapter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.bookmark_rounded, color: Stitch.gold, size: 20),
+              SizedBox(width: 6),
+              Text(
+                'أكمل القراءة',
+                style: TextStyle(
+                  color: Stitch.gold,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: BibleStyle.uiFont,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              fontFamily: BibleStyle.uiFont,
+            ),
+          ),
+          const SizedBox(height: 12),
+          StitchProgress(
+            value: total == 0 ? 0 : read / total,
+            label:
+                'قريت ${toArabicDigits(read)} من ${toArabicDigits(total)} ${book.id == 'PSA' ? 'مزمور' : 'أصحاح'}',
+            trailing: total == 0 ? null : '${(read * 100 / total).round()}%',
+            color: Stitch.gold,
+          ),
+          const SizedBox(height: 12),
+          StitchButton(
+            label: 'متابعة القراءة الآن',
+            icon: Icons.arrow_back_rounded,
+            gold: true,
+            onPressed: () => _open(book.id, chapter),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sections(List<BibleBook> books, List<BibleSection> sections) {
+    final byId = {for (final b in books) b.id: b};
+    final extra = unsectioned(books.map((b) => b.id), sections);
+    final groups = [
+      for (final s in sections)
+        (
+          s.title,
+          [
+            for (final id in s.bookIds)
+              if (byId[id] != null) byId[id]!,
+          ],
+        ),
+      if (extra.isNotEmpty) ('أسفار أخرى', [for (final id in extra) byId[id]!]),
+    ].where((g) => g.$2.isNotEmpty);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+      children: [
+        for (final (title, list) in groups) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: Stitch.gold,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: BibleStyle.uiFont,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${toArabicDigits(list.length)} ${list.length > 10 || list.length < 3 ? 'سفر' : 'أسفار'}',
+                  style: const TextStyle(color: Stitch.inkMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, c) {
+              final cols = c.maxWidth > 520 ? 4 : 3;
+              final w = (c.maxWidth - (cols - 1) * 8) / cols;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final b in list) SizedBox(width: w, child: _bookTile(b)),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _bookTile(BibleBook b) {
+    final total = b.chapters.length;
+    final read = _read[b.id] ?? 0;
+    final pct = total == 0 ? 0 : (read * 100 / total).round();
+    final done = total > 0 && read >= total;
+    return Material(
+      color: Stitch.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: Key('bible-book-${b.id}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openBook(b),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Column(
+            children: [
+              Text(
+                b.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: BibleStyle.uiFont,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                done
+                    ? 'تمت القراءة ✓'
+                    : read > 0
+                    ? '${toArabicDigits(pct)}٪ مقروء'
+                    : b.isDeutero
+                    ? 'قانوني ثانٍ'
+                    : '${toArabicDigits(total)} ${b.id == 'PSA' ? 'مزمور' : 'إصحاح'}',
+                style: TextStyle(
+                  color: done || read > 0
+                      ? Stitch.gold
+                      : (b.isDeutero ? Stitch.aqua : Stitch.inkMuted),
+                  fontSize: 11,
+                  fontFamily: BibleStyle.uiFont,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabsHeader extends SliverPersistentHeaderDelegate {
+  final int otCount;
+  final int ntCount;
+  _TabsHeader(this.otCount, this.ntCount);
+
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
-      false;
+  double get minExtent => 60;
+  @override
+  double get maxExtent => 60;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: const Color(0xF2003844),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Stitch.card,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: TabBar(
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            color: Stitch.gold.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Stitch.gold.withValues(alpha: 0.6)),
+          ),
+          labelColor: Stitch.gold,
+          unselectedLabelColor: Stitch.inkMuted,
+          labelStyle: const TextStyle(
+            fontFamily: BibleStyle.uiFont,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+          tabs: [
+            Tab(text: 'العهد القديم (${toArabicDigits(otCount)})'),
+            Tab(text: 'العهد الجديد (${toArabicDigits(ntCount)})'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _TabsHeader old) =>
+      old.otCount != otCount || old.ntCount != ntCount;
 }

@@ -581,6 +581,7 @@ class NotificationService {
     String? type,
     String? actionUrl,
     bool sendPush = true,
+    List<String>? fcmTokens,
   }) {
     return createNotificationViaEdge(
       title: title,
@@ -591,6 +592,7 @@ class NotificationService {
       type: type,
       actionUrl: actionUrl,
       sendPush: sendPush,
+      fcmTokens: fcmTokens,
     );
   }
 

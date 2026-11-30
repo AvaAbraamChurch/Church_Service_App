@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
 
 import 'package:church/core/models/bible/bible_models.dart';
 import 'package:church/core/models/bible/bible_session_model.dart';
@@ -230,7 +231,8 @@ class _SessionBodyState extends State<_SessionBody> {
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('إلغاء')),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              style: FilledButton.styleFrom(backgroundColor: readableFilled(AppColors.danger),
+              foregroundColor: onColorFor(readableFilled(AppColors.danger)),),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('إنهاء'),
             ),

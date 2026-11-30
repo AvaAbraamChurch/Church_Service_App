@@ -6,6 +6,7 @@ import 'package:church/core/repositories/users_reopsitory.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 
 /// Admin screen to transfer children from one class to another.
 ///
@@ -109,16 +110,11 @@ class _TransferChildrenScreenState extends State<TransferChildrenScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: sage50,
-      appBar: AppBar(
-        title: const Text(
-          'نقل المخدومين',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-        ),
-        backgroundColor: teal500,
-        centerTitle: true,
-        elevation: 0,
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'نقل المخدومين',
+        subtitle: 'نقل مخدومين من أسرة لأسرة',
+        icon: Icons.swap_horiz_rounded,
       ),
       body: StreamBuilder<List<Model>>(
         stream: _classesCubit.getAllClassesStream(),
@@ -288,7 +284,7 @@ class _TransferChildrenScreenState extends State<TransferChildrenScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Stitch.card,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
@@ -348,7 +344,7 @@ class _TransferChildrenScreenState extends State<TransferChildrenScreen> {
         label,
         style: TextStyle(
           fontFamily: 'Alexandria',
-          color: selected ? Colors.white : Colors.black87,
+          color: selected ? Colors.white : Colors.white,
           fontSize: 13,
         ),
       ),

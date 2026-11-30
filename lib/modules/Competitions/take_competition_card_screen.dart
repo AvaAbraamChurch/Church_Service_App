@@ -1,4 +1,5 @@
 import 'package:church/core/blocs/competitions/competitions_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/models/competitions/competition_model.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/styles/themeScaffold.dart';
@@ -1034,14 +1035,15 @@ class _TakeCompetitionCardScreenState extends State<TakeCompetitionCardScreen>
     required bool isPrimary,
     bool iconTrailing = false,
   }) {
-    final enabled = onPressed != null;
     return SizedBox(
       height: 48,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: enabled ? teal500 : const Color(0xFFE0E0E0),
-          foregroundColor: enabled ? Colors.white : Colors.grey,
+          backgroundColor: readableFilled(teal500),
+          foregroundColor: onColorFor(readableFilled(teal500)),
+          disabledBackgroundColor: const Color(0xFFE0E0E0),
+          disabledForegroundColor: Colors.grey.shade700,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

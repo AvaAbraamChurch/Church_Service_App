@@ -220,6 +220,47 @@ class AttendanceRepository {
     }
   }
 
+  /// Attendance of one family in [from, toExclusive).
+  ///
+  /// `date` is stored as an ISO-8601 string, so bounds compare as strings.
+  Future<List<AttendanceModel>> getFamilyAttendance(
+    FamilyScope scope,
+    DateTime from,
+    DateTime toExclusive,
+  ) async {
+    try {
+      final snapshot = await _firestore
+          .collection(_collectionName)
+          .inFamily(scope)
+          .where('date', isGreaterThanOrEqualTo: from.toIso8601String())
+          .where('date', isLessThan: toExclusive.toIso8601String())
+          .get();
+      return snapshot.docs
+          .map((doc) => AttendanceModel.fromMap(doc.data(), id: doc.id))
+          .toList();
+    } catch (e) {
+      throw Exception('Error fetching family attendance: $e');
+    }
+  }
+
+  /// Date of the family's earliest attendance record, or null if none.
+  Future<DateTime?> earliestFamilyAttendance(FamilyScope scope) async {
+    try {
+      final snapshot = await _firestore
+          .collection(_collectionName)
+          .inFamily(scope)
+          .orderBy('date')
+          .limit(1)
+          .get();
+      if (snapshot.docs.isEmpty) return null;
+      return AttendanceModel.fromMap(snapshot.docs.first.data(),
+              id: snapshot.docs.first.id)
+          .date;
+    } catch (e) {
+      throw Exception('Error fetching earliest family attendance: $e');
+    }
+  }
+
   /// Get attendance by ID
   Future<AttendanceModel?> getAttendanceById(String attendanceId) async {
     try {

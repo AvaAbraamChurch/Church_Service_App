@@ -1,6 +1,7 @@
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/service_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/gender_enum.dart';
@@ -35,82 +36,12 @@ class UserDetailScreen extends StatelessWidget {
           );
         }
       },
-      child: ThemedScaffold(
-        appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [teal900, teal700, teal500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: teal900.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.person_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'تفاصيل المستخدم',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'عرض وتعديل بيانات المستخدم',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13,
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-          ),
+      child: StitchScaffold(
+        appBar: const StitchPageHeader(
+          title: 'تفاصيل المستخدم',
+          subtitle: 'عرض وتعديل بيانات المستخدم',
+          icon: Icons.person_rounded,
         ),
-      ),
         body: Stack(
           children: [
             SingleChildScrollView(
@@ -154,7 +85,7 @@ class UserDetailScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     user.email,
-                    style: const TextStyle(fontSize: 16, color: sage600),
+                    style: const TextStyle(fontSize: 16, color: Stitch.inkMuted),
                   ),
                   const SizedBox(height: 24),
                   // User Information Cards
@@ -169,7 +100,9 @@ class UserDetailScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   _buildInfoCard('معلومات الخدمة', Icons.church_outlined, [
                     _buildInfoRow('نوع المستخدم', user.userType.label),
-                    _buildInfoRow('الفصل', user.userClass),
+                    _buildInfoRow('الفصل', user.homeClass ?? user.userClass),
+                    if (user.servedClasses.isNotEmpty)
+                      _buildInfoRow('أسر إضافية يخدمها', user.servedClasses.join('، ')),
                     _buildInfoRow('نوع الخدمة', user.serviceType.displayName),
                     _buildInfoRow('الجنس', user.gender.label),
                   ]),
@@ -212,8 +145,8 @@ class UserDetailScreen extends StatelessWidget {
                           icon: const Icon(Icons.edit_rounded),
                           label: const Text('تعديل'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: teal500,
-                            foregroundColor: Colors.white,
+                            backgroundColor: readableFilled(teal500),
+                            foregroundColor: onColorFor(readableFilled(teal500)),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -230,8 +163,8 @@ class UserDetailScreen extends StatelessWidget {
                           icon: const Icon(Icons.qr_code_2_rounded),
                           label: const Text('طباعة QR'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: teal700,
-                            foregroundColor: Colors.white,
+                            backgroundColor: readableFilled(teal700),
+                            foregroundColor: onColorFor(readableFilled(teal700)),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -256,8 +189,8 @@ class UserDetailScreen extends StatelessWidget {
                           ),
                           label: Text(user.isActive ? 'تعطيل' : 'تفعيل'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: user.isActive ? brown500 : Colors.green,
-                            foregroundColor: Colors.white,
+                            backgroundColor: readableFilled((user.isActive ? brown500 : Colors.green)),
+                            foregroundColor: onColorFor(readableFilled((user.isActive ? brown500 : Colors.green))),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -277,8 +210,8 @@ class UserDetailScreen extends StatelessWidget {
                       icon: const Icon(Icons.delete_rounded),
                       label: const Text('حذف الحساب نهائياً'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: red500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(red500),
+                        foregroundColor: onColorFor(readableFilled(red500)),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -298,8 +231,8 @@ class UserDetailScreen extends StatelessWidget {
                         icon: const Icon(Icons.vpn_key_rounded),
                         label: const Text('إنشاء كلمة مرور مؤقتة جديدة'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: brown500,
-                          foregroundColor: Colors.white,
+                          backgroundColor: readableFilled(brown500),
+                          foregroundColor: onColorFor(readableFilled(brown500)),
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -348,8 +281,12 @@ class UserDetailScreen extends StatelessWidget {
 
   Widget _buildInfoCard(String title, IconData icon, List<Widget> children) {
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      color: Stitch.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -357,19 +294,19 @@ class UserDetailScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: teal700),
+                Icon(icon, color: Stitch.gold),
                 const SizedBox(width: 8),
                 Text(
                   title,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: teal900,
+                    color: Colors.white,
                   ),
                 ),
               ],
             ),
-            const Divider(height: 24, color: sage300),
+            Divider(height: 24, color: Colors.white.withValues(alpha: 0.15)),
             ...children,
           ],
         ),
@@ -389,7 +326,7 @@ class UserDetailScreen extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 14,
-                color: sage600,
+                color: Stitch.inkMuted,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -399,9 +336,9 @@ class UserDetailScreen extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: teal900,
+                color: Colors.white,
               ),
             ),
           ),
@@ -496,8 +433,8 @@ class UserDetailScreen extends StatelessWidget {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             child: const Text('حذف نهائياً'),
           ),
@@ -613,8 +550,8 @@ class UserDetailScreen extends StatelessWidget {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: isCurrentlyActive ? brown500 : Colors.green,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled((isCurrentlyActive ? brown500 : Colors.green)),
+              foregroundColor: onColorFor(readableFilled((isCurrentlyActive ? brown500 : Colors.green))),
             ),
             child: Text(action),
           ),
@@ -736,8 +673,8 @@ class UserDetailScreen extends StatelessWidget {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: brown500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(brown500),
+              foregroundColor: onColorFor(readableFilled(brown500)),
             ),
             child: const Text('إعادة التعيين'),
           ),
@@ -821,8 +758,8 @@ class UserDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.copy),
               label: const Text('نسخ كلمة المرور'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
               ),
             ),
             const SizedBox(height: 16),

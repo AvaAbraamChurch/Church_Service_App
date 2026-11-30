@@ -51,8 +51,16 @@ service cloud.firestore {
     function isFamilyServantOf(d) {
       return currentUserExists() && currentUserData().userType == 'SV'
         && currentUserData().userClass is string && currentUserData().userClass.size() > 0
-        && d.get('userClass', null) == currentUserData().userClass
+        && d.get('userClass', '') != ''
+        && d.get('userClass', null) in servantClasses()
         && d.get('userGender', null) == currentUserData().gender;
+    }
+
+    // The classes a servant is in charge of: his own class plus any extra
+    // ones a priest/admin assigned in `servedClasses` (same gender).
+    function servantClasses() {
+      return currentUserData().get('servedClasses', [])
+        .concat([currentUserData().userClass]);
     }
 
     // Fixed ids of Bible-session / Bible-quiz rewards. These flows target
@@ -70,6 +78,7 @@ service cloud.firestore {
           currentUserData().userType == 'PR' ||
           // A staff member may manage the curriculum for their own class...
           currentUserData().userClass == className ||
+          currentUserData().get('servedClasses', []).hasAny([className]) ||
           // ...plus any classes explicitly assigned to them.
           ('curriculumClasses' in currentUserData() &&
             currentUserData().curriculumClasses.hasAny([className]))
@@ -90,8 +99,10 @@ service cloud.firestore {
     function isChatContactForChild(userData) {
       return userData.get('userType', '') == 'PR' || (
         userData.get('userType', '') == 'SV' &&
-        userData.get('userClass', '') != '' &&
-        userData.get('userClass', '') == currentUserData().get('userClass', '')
+        currentUserData().get('userClass', '') != '' && (
+          userData.get('userClass', '') == currentUserData().get('userClass', '') ||
+          userData.get('servedClasses', []).hasAny([currentUserData().get('userClass', '')])
+        )
       );
     }
 
@@ -109,28 +120,54 @@ service cloud.firestore {
       return signedIn() && (isSelf(userId) || isChurchStaff() || isAdmin());
     }
 
+    // Role / privilege / family fields of a users doc. Only admins may change
+    // them (plus the narrow self-service and class-transfer cases below).
+    function changesProtectedUserFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['userType','isAdmin','storeAdmin','storeAdminClasses','curriculumClasses','servedClasses','userClass','class','gender','isActive']);
+    }
+
+    // Super servant moving a child between classes
+    // (Classes > TransferChildrenScreen -> UsersRepository.transferUsersToClass):
+    // only `userClass` (+ updatedAt) of a CH doc may change.
+    function isChildClassTransfer() {
+      return isElevated()
+        && resource.data.get('userType', '') == 'CH'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['userClass', 'updatedAt'])
+        && request.resource.data.userClass is string
+        && request.resource.data.userClass.size() > 0;
+    }
+
+    // A user's own profile edits. Uses affectedKeys() so a doc missing some
+    // field (e.g. storeAdmin/createdAt) is not denied by a failing compare.
+    // Role, privilege, scope and points fields are never self-service;
+    // userClass/gender/serviceType/firstLogin change only in the single
+    // write that ENDS first login (profile completion: true -> false).
     function canSelfUpdateUser(userId) {
+      let keys = request.resource.data.diff(resource.data).affectedKeys();
       return isSelf(userId)
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.userType == resource.data.userType
-        && request.resource.data.isAdmin == resource.data.isAdmin
-        && request.resource.data.storeAdmin == resource.data.storeAdmin
-        && request.resource.data.couponPoints == resource.data.couponPoints
-        && request.resource.data.isActive == resource.data.isActive
-        && request.resource.data.createdAt == resource.data.createdAt
+        && !keys.hasAny(['email', 'userType', 'isAdmin', 'storeAdmin',
+                         'storeAdminClasses', 'curriculumClasses', 'class',
+                         'servedClasses', 'couponPoints', 'isActive', 'createdAt'])
         && (
-          resource.data.firstLogin == true ||
+          !keys.hasAny(['userClass', 'gender', 'serviceType', 'firstLogin']) ||
           (
-            request.resource.data.userClass == resource.data.userClass &&
-            request.resource.data.gender == resource.data.gender &&
-            request.resource.data.serviceType == resource.data.serviceType &&
-            request.resource.data.firstLogin == resource.data.firstLogin
+            resource.data.get('firstLogin', false) == true &&
+            request.resource.data.get('firstLogin', null) == false
           )
         );
     }
 
-    // A user may always refresh their own push-notification tokens, even when
-    // their profile doc is missing fields that canSelfUpdateUser compares.
+    // Setting firstLogin back to true re-opens the profile-completion window
+    // (userClass/gender become self-editable). Only admins may do that.
+    function rearmsFirstLogin() {
+      return request.resource.data.get('firstLogin', false) == true
+        && resource.data.get('firstLogin', false) != true;
+    }
+
+    // A user may always refresh their own push-notification tokens (a write
+    // that touches only the token fields).
     function isOwnTokenUpdate(userId) {
       return isSelf(userId)
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -229,8 +266,14 @@ service cloud.firestore {
         // children can see profiles of the priests/servants they may chat with
         (isChild() && isChatContactForChild(resource.data));
       allow create: if canCreateOwnUser(userId);
-      allow update: if isOwnTokenUpdate(userId) || isOwnCompetitionReward(userId) || isChurchStaff() || isAdmin() || canSelfUpdateUser(userId);
-      allow delete: if isChurchStaff() || isAdmin();
+      allow update: if isOwnTokenUpdate(userId) || isOwnCompetitionReward(userId)
+        || isAdmin()
+        || (isChurchStaff() && !changesProtectedUserFields() && !rearmsFirstLogin())
+        || isChildClassTransfer()
+        || canSelfUpdateUser(userId);
+      // Admins only: a deleted doc can be re-created by its owner through
+      // canCreateOwnUser, which does not check userType.
+      allow delete: if isAdmin();
     }
 
     // -------------------- registration requests --------------------
@@ -256,19 +299,18 @@ service cloud.firestore {
           request.resource.data.userId == request.auth.uid ||
           request.resource.data.userId == null
         );
+      // Recipients may only flip the read flag. Checking the changed keys
+      // (not comparing each field) also works for docs that lack optional
+      // fields such as imageUrl/actionUrl (written by notify-event).
       allow update: if signedIn() && (
         isAdmin() ||
-        request.resource.data.title == resource.data.title &&
-        request.resource.data.body == resource.data.body &&
-        request.resource.data.imageUrl == resource.data.imageUrl &&
-        request.resource.data.data == resource.data.data &&
-        request.resource.data.timestamp == resource.data.timestamp &&
-        request.resource.data.userId == resource.data.userId &&
-        request.resource.data.type == resource.data.type &&
-        request.resource.data.actionUrl == resource.data.actionUrl &&
         (
-          resource.data.userId == request.auth.uid ||
-          resource.data.userId == null
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead', 'readAt']) &&
+          (
+            resource.data.get('userId', null) == request.auth.uid ||
+            resource.data.get('userId', null) == null
+          )
         )
       );
       allow delete: if isAdmin() || (signedIn() && (resource.data.userId == request.auth.uid || resource.data.userId == null));
@@ -280,8 +322,67 @@ service cloud.firestore {
       allow write: if isChurchStaff() || isAdmin();
     }
 
+    // «القداس»: liturgy explanations written by servants/priests for the
+    // children to read.
+    match /liturgyNotes/{noteId} {
+      allow read: if signedIn();
+      allow create: if (isChurchStaff() || isAdmin())
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.body is string
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if (isChurchStaff() || isAdmin())
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isChurchStaff() || isAdmin();
+    }
+
+    // A child's recorded hymn recitation, reviewed by a servant of the
+    // child's family (or a priest/admin/SS). Id = `{hymnId}_{childId}`.
+    match /hymnRecitations/{recId} {
+      function recChildOk(d) {
+        return signedIn() && d.childId == request.auth.uid
+          && recId == d.hymnId + '_' + request.auth.uid
+          && currentUserExists()
+          && d.userClass == currentUserData().userClass
+          && d.userGender == currentUserData().gender
+          && d.status == 'pending'
+          && d.reviewedBy == ''
+          && d.audioUrl is string && d.audioUrl.size() < 600
+          && d.keys().hasOnly(['hymnId', 'hymnTitle', 'childId', 'childName',
+               'userClass', 'userGender', 'audioUrl', 'durationSec', 'status',
+               'servantNote', 'reviewedBy', 'createdAt', 'reviewedAt']);
+      }
+
+      allow read: if signedIn() && (
+        // The id is {hymnId}_{childUid}, so a child may read their own slot
+        // even before it exists (submit() checks it first).
+        recId.matches('^.+_' + request.auth.uid + '$') ||
+        (resource != null && resource.data.childId == request.auth.uid) ||
+        isElevated() ||
+        isFamilyServantOf(resource.data)
+      );
+      allow create: if recChildOk(request.resource.data);
+      allow update: if (
+        recChildOk(request.resource.data) && resource.data.status != 'approved'
+      ) || (
+        (isElevated() || isFamilyServantOf(resource.data))
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'servantNote', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['approved', 'needsWork', 'pending']
+        && request.resource.data.reviewedBy == request.auth.uid
+      );
+      allow delete: if isElevated();
+    }
+
     match /classes/{classId} {
       allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Class (family) code -> name mappings. Read by staff screens (add hymn,
+    // notifications, user management); managed by admins only.
+    match /class_mappings/{mappingId} {
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
@@ -412,10 +513,25 @@ service cloud.firestore {
     }
 
     // -------------------- store / orders --------------------
+    // Store admins who are servants (SV) only see/manage their own family's
+    // orders (metadata.userClass + metadata.userGender stamps); SS/PR/admins
+    // see everything. Unstamped (legacy) orders never match a servant.
     match /orders/{orderId} {
       allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isStoreAdmin() || isAdmin());
-      allow update, delete: if isStoreAdmin() || isAdmin();
+      allow read: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin() ||
+        (isStoreAdmin() && (
+          isElevated() ||
+          isFamilyServantOf(resource.data.get('metadata', {}))
+        ))
+      );
+      allow update, delete: if isAdmin() || (isStoreAdmin() && (
+        isElevated() || (
+          isFamilyServantOf(resource.data.get('metadata', {})) &&
+          isFamilyServantOf(request.resource.data.get('metadata', {}))
+        )
+      ));
     }
 
     // Servants (SV) only see/write their own family (userClass + userGender
@@ -435,8 +551,9 @@ service cloud.firestore {
         || isElevated()
         || isFamilyServantOf(request.resource.data)
         || (isChurchStaff() && isBibleRewardTxId(transactionId))
-        // order refunds/charges: store admins act for any buyer
-        || (isStoreAdmin() && request.resource.data.get('orderId', null) is string);
+        // order refunds/charges: store servants only for their family's buyers
+        || (isStoreAdmin() && isChurchStaff() && request.resource.data.orderId is string
+          && (isElevated() || isFamilyServantOf(request.resource.data)));
       allow update: if isElevated()
         || (isFamilyServantOf(resource.data) && isFamilyServantOf(request.resource.data));
       allow delete: if isElevated() || isFamilyServantOf(resource.data);
@@ -557,6 +674,98 @@ service cloud.firestore {
       // the client. Until then, a user may create their own result but may
       // NOT edit or delete it afterwards — only staff/admins can.
       allow update, delete: if isChurchStaff() || isAdmin();
+    }
+
+    // -------------------- «نجم الميلاد» (Christmas star season) --------------------
+    // Per-child docs (nogmProgress, nogmEvents, users/*/badges) carry the same
+    // userId/userClass/userGender stamps as attendance, so servants (SV) write
+    // only for their own family; SS/PR/admins write for any family. Children
+    // can read their own docs but never write. Quiz attempts and the quiz
+    // rewards are written by the `nogm-quiz` Edge Function (admin SDK).
+    function nogmSeasonData(seasonId) {
+      return get(/databases/$(database)/documents/nogmSeasons/$(seasonId)).data;
+    }
+
+    // The admin's switch that reveals Eid-liturgy attendance.
+    function nogmEidOpen(seasonId) {
+      return nogmSeasonData(seasonId).get('eidAttendanceEnabled', false) == true;
+    }
+
+    // `resource == null` lets a child (or a transaction) read a doc that does
+    // not exist yet instead of failing with permission-denied.
+    function canReadNogmChildDoc() {
+      return signedIn() && (
+        resource == null ||
+        resource.data.get('userId', '') == request.auth.uid ||
+        isElevated() ||
+        isFamilyServantOf(resource.data)
+      );
+    }
+
+    function canWriteNogmChildDoc(d) {
+      return isElevated() || isFamilyServantOf(d);
+    }
+
+    match /nogmSeasons/{seasonId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /nogmHymns/{itemId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Eid nights are invisible to everyone but admins until the switch is on.
+    // Lists must also filter on `kind` (or the season is open) to be provable.
+    match /nogmNights/{itemId} {
+      allow read: if signedIn() && (
+        resource.data.kind != 'eid' ||
+        isAdmin() ||
+        nogmEidOpen(resource.data.seasonId)
+      );
+      allow write: if isAdmin();
+    }
+
+    match /nogmProgress/{progressId} {
+      allow read: if canReadNogmChildDoc();
+      allow create: if canWriteNogmChildDoc(request.resource.data);
+      allow update: if canWriteNogmChildDoc(resource.data)
+        && canWriteNogmChildDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /nogmEvents/{eventId} {
+      allow read: if canReadNogmChildDoc();
+      allow create: if canWriteNogmChildDoc(request.resource.data)
+        && (
+          request.resource.data.get('type', '') != 'eid' ||
+          nogmEidOpen(request.resource.data.seasonId)
+        );
+      allow update: if canWriteNogmChildDoc(resource.data)
+        && canWriteNogmChildDoc(request.resource.data);
+      allow delete: if canWriteNogmChildDoc(resource.data);
+    }
+
+    match /users/{uid}/badges/{badgeId} {
+      allow read: if isSelf(uid) || isChurchStaff();
+      allow create: if canWriteNogmChildDoc(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /nogmQuizzes/{quizId} {
+      allow read: if signedIn();
+      allow write: if isElevated();
+
+      match /private/{docId} {
+        allow read, write: if isElevated();
+      }
+
+      // Written only by the Edge Function (admin SDK bypasses rules).
+      match /attempts/{uid} {
+        allow read: if isSelf(uid) || isChurchStaff();
+        allow write: if false;
+      }
     }
 
     // Default deny

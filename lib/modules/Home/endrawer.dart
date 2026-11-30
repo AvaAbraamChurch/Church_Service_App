@@ -1,4 +1,5 @@
 import 'package:church/core/blocs/auth/auth_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/services/account_manager_service.dart';
 import 'package:church/core/utils/gender_enum.dart';
@@ -15,7 +16,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/styles/colors.dart';
 import '../Classes/manage_classes_screen.dart';
+import '../Settings/settings_screen.dart';
 import '../Support/support_screen.dart';
+import '../../core/constants/app_version.dart';
 
 Widget drawer(BuildContext context, UserModel userData) => Drawer(
   width: MediaQuery.of(context).size.width * 0.75,
@@ -52,6 +55,18 @@ Widget drawer(BuildContext context, UserModel userData) => Drawer(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12, right: 4),
+                      child: Text(
+                        '✛  القائمة والخدمات',
+                        style: TextStyle(
+                          color: Color(0xFFD3A34E),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Alexandria',
+                        ),
+                      ),
+                    ),
                     _buildMenuItem(
                       context: context,
                       icon: Icons.sports_score_outlined,
@@ -151,7 +166,18 @@ Widget drawer(BuildContext context, UserModel userData) => Drawer(
                       gradient: [sage500, brown500],
                       onTap: () {
                         Navigator.pop(context);
-                        // TODO: Navigate to settings
+                        navigateTo(
+                          context,
+                          SettingsScreen(
+                            user: userData,
+                            onLogout: (ctx) async {
+                              await AuthCubit().logOut();
+                              if (ctx.mounted) {
+                                navigateAndFinish(ctx, LoginScreen());
+                              }
+                            },
+                          ),
+                        );
                       },
                     ),
 
@@ -267,7 +293,7 @@ Widget _buildModernHeader(BuildContext context, UserModel userData) {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(colors: [teal100, teal300]),
-                border: Border.all(color: Colors.white, width: 3),
+                border: Border.all(color: const Color(0xFFD3A34E), width: 3),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.2),
@@ -307,7 +333,7 @@ Widget _buildModernHeader(BuildContext context, UserModel userData) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'مرحباً بك',
+                    'مرحباً بك مجدداً ✨',
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.white.withValues(alpha: 0.9),
@@ -321,6 +347,18 @@ Widget _buildModernHeader(BuildContext context, UserModel userData) {
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
+                      fontFamily: 'Alexandria',
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      userData.userType.label,
+                      if (userData.userClass.isNotEmpty) userData.userClass,
+                    ].join(' • '),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD3A34E),
                       fontFamily: 'Alexandria',
                     ),
                   ),
@@ -404,17 +442,10 @@ Widget _buildMenuItem({
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: gradient),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: gradient[0].withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: const Color(0xFF009CA6).withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: Colors.white, size: 24),
+                child: Icon(icon, color: const Color(0xFF7FE6EC), size: 24),
               ),
 
               const SizedBox(width: 16),
@@ -470,16 +501,10 @@ Widget _buildAccountSwitcherButton(BuildContext context) {
         margin: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [Colors.blue[400]!, Colors.blue[600]!],
+          color: const Color(0xFF009CA6).withValues(alpha: 0.18),
+          border: Border.all(
+            color: const Color(0xFF7FE6EC).withValues(alpha: 0.45),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.blue.withValues(alpha: 0.4),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Material(
           color: Colors.transparent,
@@ -550,14 +575,10 @@ Widget _buildLogoutButton(BuildContext context) {
     margin: const EdgeInsets.symmetric(horizontal: 4),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(16),
-      gradient: LinearGradient(colors: [Colors.red[400]!, Colors.red[600]!]),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.red.withValues(alpha: 0.4),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      color: const Color(0xFF93000A).withValues(alpha: 0.35),
+      border: Border.all(
+        color: const Color(0xFFFFB4AB).withValues(alpha: 0.45),
+      ),
     ),
     child: Material(
       color: Colors.transparent,
@@ -612,7 +633,8 @@ Widget _buildLogoutButton(BuildContext context) {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
+                    backgroundColor: readableFilled(Colors.red),
+                    foregroundColor: onColorFor(readableFilled(Colors.red)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -676,7 +698,7 @@ Widget _buildFooter() {
         ),
         const SizedBox(height: 4),
         Text(
-          'الإصدار 0.3.0',
+          'الإصدار $kAppVersion',
           style: TextStyle(
             fontSize: 11,
             color: Colors.white.withValues(alpha: 0.6),

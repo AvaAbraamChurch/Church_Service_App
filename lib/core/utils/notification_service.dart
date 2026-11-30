@@ -8,6 +8,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import '../models/notification_model.dart';
+import '../services/coupon_notification_router.dart';
 
 /// Result from Edge Function notification creation
 class NotificationResult {
@@ -534,7 +535,10 @@ class NotificationService {
       macOS: initializationSettingsIOS,
     );
 
-    await _localNotificationsPlugin.initialize(initializationSettings);
+    await _localNotificationsPlugin.initialize(
+      initializationSettings,
+      onDidReceiveNotificationResponse: onLocalNotificationResponse,
+    );
 
     final androidImplementation = _localNotificationsPlugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();

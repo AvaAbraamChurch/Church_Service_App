@@ -1,7 +1,9 @@
 // conversations_list_screen.dart - PRODUCTION VERSION
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
+import '../../core/styles/themeScaffold.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/models/messages/message_model.dart';
@@ -11,7 +13,6 @@ import '../../core/repositories/messages_repository.dart';
 import '../../core/repositories/group_chat_repository.dart';
 import '../../core/repositories/users_reopsitory.dart';
 import '../../core/styles/colors.dart';
-import '../../core/styles/themeScaffold.dart';
 import '../../core/utils/userType_enum.dart';
 import 'chat_screen.dart';
 import 'group_chat_screen.dart';
@@ -260,10 +261,6 @@ class _ConversationsListScreenState extends State<ConversationsListScreen> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(80),
       child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [teal700.withValues(alpha: 0.95), teal900.withValues(alpha: 0.95)]),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 20, offset: const Offset(0, 4))],
-        ),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -272,11 +269,10 @@ class _ConversationsListScreenState extends State<ConversationsListScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
+                    color: Stitch.gold.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 1),
                   ),
-                  child: const Icon(Icons.chat_bubble_rounded, color: Colors.white, size: 26),
+                  child: const Icon(Icons.chat_bubble_rounded, color: Stitch.gold, size: 26),
                 ),
                 const SizedBox(width: 14),
                 Column(
@@ -290,7 +286,7 @@ class _ConversationsListScreenState extends State<ConversationsListScreen> {
                         final unreadCount = snapshot.data ?? 0;
                         return Text(
                           unreadCount == 0 ? 'لا توجد رسائل جديدة' : '$unreadCount ${unreadCount == 1 ? 'رسالة جديدة' : 'رسائل جديدة'}',
-                          style: TextStyle(color: unreadCount > 0 ? teal100 : Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                          style: TextStyle(color: unreadCount > 0 ? Stitch.gold : Stitch.inkMuted, fontSize: 12),
                         );
                       },
                     ),
@@ -527,4 +523,4 @@ class _ConversationsListScreenState extends State<ConversationsListScreen> {
     if (difference.inDays < 7) return '${difference.inDays} أيام';
     return DateFormat('dd/MM').format(timestamp);
   }
-}
+}

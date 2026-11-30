@@ -67,6 +67,9 @@ class WeeklyLessonModel {
   final WeeklyLessonStatus status;
   final String? sourcePdfUrl;
 
+  /// Optional lesson video: a YouTube link or an uploaded (Cloudinary) file.
+  final String? videoUrl;
+
   // Drip content
   final String story;
   final String verseText;
@@ -86,6 +89,7 @@ class WeeklyLessonModel {
     required this.title,
     this.status = WeeklyLessonStatus.draft,
     this.sourcePdfUrl,
+    this.videoUrl,
     this.story = '',
     this.verseText = '',
     this.verseReference,
@@ -104,6 +108,8 @@ class WeeklyLessonModel {
     String? title,
     WeeklyLessonStatus? status,
     String? sourcePdfUrl,
+    String? videoUrl,
+    bool clearVideo = false,
     String? story,
     String? verseText,
     String? verseReference,
@@ -121,6 +127,7 @@ class WeeklyLessonModel {
       title: title ?? this.title,
       status: status ?? this.status,
       sourcePdfUrl: sourcePdfUrl ?? this.sourcePdfUrl,
+      videoUrl: clearVideo ? null : (videoUrl ?? this.videoUrl),
       story: story ?? this.story,
       verseText: verseText ?? this.verseText,
       verseReference: verseReference ?? this.verseReference,
@@ -141,6 +148,7 @@ class WeeklyLessonModel {
       'title': title,
       'status': status.key,
       if (sourcePdfUrl != null) 'sourcePdfUrl': sourcePdfUrl,
+      if (videoUrl != null) 'videoUrl': videoUrl,
       'story': story,
       'verseText': verseText,
       if (verseReference != null) 'verseReference': verseReference,
@@ -171,6 +179,9 @@ class WeeklyLessonModel {
       title: (json['title'] ?? '').toString(),
       status: weeklyLessonStatusFromKey(json['status'] as String?),
       sourcePdfUrl: json['sourcePdfUrl'] as String?,
+      videoUrl: (json['videoUrl'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['videoUrl'] as String).trim(),
       story: (json['story'] ?? '').toString(),
       verseText: (json['verseText'] ?? '').toString(),
       verseReference: json['verseReference'] as String?,
@@ -214,4 +225,31 @@ class WeeklyLessonModel {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+/// Why [url] can't be a lesson video, or null when it is fine. Empty means
+/// "no video". Accepts YouTube links (watch / youtu.be / shorts) and direct
+/// https video links (uploaded files).
+String? lessonVideoError(String url) {
+  final u = url.trim();
+  if (u.isEmpty) return null;
+  final uri = Uri.tryParse(u);
+  if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+    return 'اللينك مش صحيح';
+  }
+  final host = uri.host.toLowerCase();
+  final isYouTube = host.contains('youtube.com') || host == 'youtu.be';
+  if (isYouTube) {
+    return youTubeIdOf(u) == null ? 'لينك يوتيوب مش صحيح' : null;
+  }
+  return uri.scheme == 'https' ? null : 'استخدم لينك يبدأ بـ https';
+}
+
+/// The 11-character video id of a YouTube watch / youtu.be / shorts / embed
+/// link, or null.
+String? youTubeIdOf(String url) {
+  final m = RegExp(
+    r'(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})',
+  ).firstMatch(url.trim());
+  return m?.group(1);
 }

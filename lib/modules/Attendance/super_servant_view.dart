@@ -1,4 +1,5 @@
 import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
@@ -296,6 +297,30 @@ class _SuperServantViewState extends State<SuperServantView> {
                       backgroundColor: Colors.orange,
                     ),
                   );
+              } on CouponInsufficientBalanceException {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'الرصيد لا يكفي للخصم',
+                        style: TextStyle(fontFamily: 'Alexandria'),
+                      ),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                }
+              } on CouponChildNotFoundException {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'تعذر العثور على المخدوم',
+                        style: TextStyle(fontFamily: 'Alexandria'),
+                      ),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               } catch (e) {
                 if (mounted)
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -307,8 +332,8 @@ class _SuperServantViewState extends State<SuperServantView> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1304,7 +1329,7 @@ class _AttendanceCard extends StatelessWidget {
                               ),
                             ),
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFD97706),
+                              foregroundColor: readableOn(Colors.white, const Color(0xFFD97706)),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 4,

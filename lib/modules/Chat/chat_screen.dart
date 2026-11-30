@@ -1,7 +1,9 @@
 // chat_screen.dart - FIXED VERSION
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +13,6 @@ import '../../core/models/user/user_model.dart';
 import '../../core/repositories/messages_repository.dart';
 import '../../core/repositories/users_reopsitory.dart';
 import '../../core/styles/colors.dart';
-import '../../core/styles/themeScaffold.dart';
 import '../../core/utils/link_utils.dart';
 import '../../core/utils/userType_enum.dart';
 import '../../shared/avatar_display_widget.dart';
@@ -248,12 +249,12 @@ class _ChattingScreenState extends State<ChattingScreen> {
   @override
   Widget build(BuildContext context) {
     if (_currentUserId == null) {
-      return ThemedScaffold(
+      return StitchScaffold(
         body: const Center(child: Text('يجب تسجيل الدخول أولاً', style: TextStyle(color: Colors.white))),
       );
     }
 
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: _buildAppBar(),
       body: Column(
         children: [
@@ -343,9 +344,8 @@ class _ChattingScreenState extends State<ChattingScreen> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(70),
       child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [teal700.withValues(alpha: 0.9), teal900.withValues(alpha: 0.9)]),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 3))],
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         ),
         child: SafeArea(
           child: Padding(
@@ -376,7 +376,7 @@ class _ChattingScreenState extends State<ChattingScreen> {
                 ),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, color: Colors.white),
-                  color: teal900,
+                  color: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   onSelected: (value) => value == 'delete_all' ? _showDeleteConversationDialog() : null,
                   itemBuilder: (context) => [
@@ -470,8 +470,8 @@ class _ChattingScreenState extends State<ChattingScreen> {
             icon: const Icon(Icons.delete_sweep, size: 18),
             label: const Text('حذف', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             ),
@@ -741,7 +741,7 @@ class _ChattingScreenState extends State<ChattingScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: teal900.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
               child: Text(_formatDate(timestamp), style: TextStyle(color: teal100, fontSize: 12, fontWeight: FontWeight.w500)),
             ),
           ),
@@ -755,7 +755,7 @@ class _ChattingScreenState extends State<ChattingScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: teal900.withValues(alpha: 0.7),
+        color: Colors.white.withValues(alpha: 0.7),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, -3))],
       ),
       child: SafeArea(
@@ -830,4 +830,4 @@ class _ChattingScreenState extends State<ChattingScreen> {
     if (messageDate == yesterday) return 'أمس';
     return DateFormat('dd/MM/yyyy').format(timestamp);
   }
-}
+}

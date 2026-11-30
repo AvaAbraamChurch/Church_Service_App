@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
@@ -451,7 +452,11 @@ class _CopticLetterScreenState extends State<CopticLetterScreen> {
         tooltip: 'استمع',
         style: IconButton.styleFrom(
           backgroundColor: AppColors.accent.withValues(alpha: 0.18),
-          foregroundColor: AppColors.accent,
+          foregroundColor: readableOn(
+            Color.alphaBlend(
+                AppColors.accent.withValues(alpha: 0.18), AppColors.background),
+            AppColors.accent,
+          ),
         ),
         icon: const Icon(Icons.volume_up_rounded),
         onPressed: onTap,

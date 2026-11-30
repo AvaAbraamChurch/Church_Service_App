@@ -1,6 +1,9 @@
+import 'package:church/core/services/event_notifier.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/family_scope.dart';
+import '../models/user/user_model.dart';
+import '../utils/family_query.dart';
 import '../models/store/order_model.dart';
 
 /// Repository for managing orders with Firestore integration.
@@ -24,6 +27,30 @@ class OrderRepository {
   /// Stream all orders in real-time
   Stream<List<OrderModel>> watchAllOrders() {
     return _ordersCollection
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) => OrderModel.fromFirestore(
+                  doc.data() as Map<String, dynamic>,
+                  doc.id,
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  /// Stream only the orders of one family (class + gender), newest first.
+  /// Requires the composite index on
+  /// `metadata.userClass, metadata.userGender, createdAt DESC`.
+  Stream<List<OrderModel>> watchFamilyOrders(FamilyScope scope) {
+    return _ordersCollection
+        .inFamily(
+          scope,
+          classField: 'metadata.userClass',
+          genderField: 'metadata.userGender',
+        )
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
@@ -237,6 +264,7 @@ class OrderRepository {
       orderData['updatedAt'] = FieldValue.serverTimestamp();
 
       final docRef = await _ordersCollection.add(orderData);
+      EventNotifier.instance.fire(NotifyEvent.orderCreated, 'orders/${docRef.id}');
       return docRef.id;
     } catch (e) {
       throw Exception('Failed to create order: $e');
@@ -558,6 +586,7 @@ class OrderRepository {
         // No refund/restore needed (either not a cancel/refund or already processed)
         await _ordersCollection.doc(orderId).update(updateData);
       }
+      EventNotifier.instance.fire(NotifyEvent.orderStatus, 'orders/$orderId');
     } catch (e) {
       throw Exception('Failed to update order status: $e');
     }
@@ -656,4 +685,17 @@ class OrderRepository {
       throw Exception('Failed to get revenue by date range: $e');
     }
   }
+}
+
+/// Picks the orders stream a store-admin [viewer] is allowed to see:
+/// servants only see their own family's orders (an incomplete family yields
+/// an empty stream), everyone else sees all orders.
+Stream<List<OrderModel>> ordersStreamFor(
+  UserModel viewer,
+  OrderRepository repo,
+) {
+  final scope = FamilyScope.restrictionFor(viewer);
+  if (scope == null) return repo.watchAllOrders();
+  if (!scope.isComplete) return Stream.value(const <OrderModel>[]);
+  return repo.watchFamilyOrders(scope);
 }

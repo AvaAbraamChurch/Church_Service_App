@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/models/class_mapping/class_mapping_model.dart';
 import 'package:church/core/utils/classes_mapping.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/styles/colors.dart';
 
 class ManageClassMappingsScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                 ),
                 child: Icon(
                   isEditing ? Icons.edit : Icons.add,
-                  color: teal700,
+                  color: Stitch.aqua,
                 ),
               ),
               const SizedBox(width: 12),
@@ -67,6 +68,8 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                 const SizedBox(height: 16),
                 // Class Name
                 TextField(
+                  style: const TextStyle(color: Colors.white),
+                  cursorColor: Stitch.gold,
                   controller: classNameController,
                   decoration: InputDecoration(
                     labelText: 'اسم الصف *',
@@ -78,6 +81,8 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                 const SizedBox(height: 16),
                 // Description
                 TextField(
+                  style: const TextStyle(color: Colors.white),
+                  cursorColor: Stitch.gold,
                   controller: descriptionController,
                   decoration: InputDecoration(
                     labelText: 'الوصف (اختياري)',
@@ -144,8 +149,8 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: Text(isEditing ? 'حفظ' : 'إضافة'),
@@ -199,8 +204,8 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(Colors.red),
+              foregroundColor: onColorFor(readableFilled(Colors.red)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             child: const Text('حذف'),
@@ -212,93 +217,18 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [teal900, teal700, teal500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: teal900.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'إدارة تعيينات الصفوف',
+        subtitle: 'إضافة وتعديل أسماء الصفوف',
+        icon: Icons.settings_applications,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add, color: Colors.white),
+            onPressed: () => _showAddEditDialog(),
+            tooltip: 'إضافة صف جديد',
           ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Icon(
-                                    Icons.settings_applications,
-                                    color: Colors.white,
-                                    size: 24,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Text(
-                                  'إدارة تعيينات الصفوف',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 20,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'إضافة وتعديل أسماء الصفوف',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: IconButton(
-                          icon: const Icon(Icons.add, color: Colors.white),
-                          onPressed: () => _showAddEditDialog(),
-                          tooltip: 'إضافة صف جديد',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        ],
       ),
       body: Column(
         children: [
@@ -343,11 +273,11 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.class_outlined, size: 64, color: Colors.grey[400]),
+                        Icon(Icons.class_outlined, size: 64, color: Stitch.inkMuted),
                         const SizedBox(height: 16),
                         Text(
                           'لا توجد صفوف',
-                          style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                          style: TextStyle(fontSize: 18, color: Stitch.inkMuted),
                         ),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
@@ -355,8 +285,8 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                           icon: const Icon(Icons.add),
                           label: const Text('إضافة صف جديد'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: teal500,
-                            foregroundColor: Colors.white,
+                            backgroundColor: readableFilled(teal500),
+                            foregroundColor: onColorFor(readableFilled(teal500)),
                           ),
                         ),
                       ],
@@ -397,10 +327,18 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
         onSelected: (selected) {
           setState(() => _filterClassCode = value);
         },
-        backgroundColor: Colors.grey[200],
-        selectedColor: teal500,
+        color: WidgetStatePropertyAll(
+          isSelected ? Stitch.gold : const Color(0xFF0B4F59),
+        ),
+        checkmarkColor: Stitch.ground,
+        side: BorderSide(
+          color: isSelected
+              ? Stitch.gold
+              : Colors.white.withValues(alpha: 0.15),
+        ),
         labelStyle: TextStyle(
-          color: isSelected ? Colors.white : Colors.black87,
+          fontFamily: 'Alexandria',
+          color: isSelected ? Stitch.ground : Colors.white,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
@@ -429,7 +367,7 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                   child: Text(
                     mapping.classCode,
                     style: TextStyle(
-                      color: teal700,
+                      color: Stitch.aqua,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -465,7 +403,7 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
             Text(
               mapping.className,
               style: const TextStyle(
-                color: teal700,
+                color: Stitch.aqua,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -476,7 +414,7 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                 mapping.description,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey[600],
+                  color: Stitch.inkMuted,
                 ),
               ),
             ],
@@ -498,7 +436,7 @@ class _ManageClassMappingsScreenState extends State<ManageClassMappingsScreen> {
                   icon: const Icon(Icons.delete, size: 18),
                   label: const Text('حذف'),
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.red,
+                    foregroundColor: readableOn(cardSurfaceOf(context), Colors.red),
                   ),
                 ),
               ],

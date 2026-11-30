@@ -6,6 +6,7 @@ import 'package:church/core/repositories/local_points_repository.dart';
 import 'package:church/core/repositories/order_repository.dart';
 import 'package:church/core/models/store/order_model.dart';
 import 'package:church/core/models/bible/bible_session_model.dart';
+import 'package:church/core/services/coupon_notifier.dart';
 import 'package:church/core/services/coupon_points_service.dart';
 import 'package:church/core/services/points_sync_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -34,6 +35,15 @@ class _FakeLocal implements LocalPointsRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+Future<void> _noopSender({
+  required String userId,
+  required String title,
+  required String body,
+  required Map<String, String> data,
+  required String type,
+  List<String>? fcmTokens,
+}) async {}
+
 void main() {
   late FakeFirebaseFirestore fs;
 
@@ -60,7 +70,10 @@ void main() {
 
   CouponPointsService svc() =>
       CouponPointsService(
-          firestore: fs, localRepo: _FakeLocal(), connectivity: _Online());
+          firestore: fs,
+          localRepo: _FakeLocal(),
+          connectivity: _Online(),
+          notifier: CouponNotifier(firestore: fs, sender: _noopSender));
 
   test('setPoints stamps manual transaction', () async {
     await svc().setPoints('u1', 5, 'القداس', 'sv1');
@@ -107,7 +120,10 @@ void main() {
       }
     ]);
     final r = await PointsSyncService(
-            firestore: fs, localRepo: local, connectivity: _Online())
+            firestore: fs,
+            localRepo: local,
+            connectivity: _Online(),
+            notifier: CouponNotifier(firestore: fs, sender: _noopSender))
         .syncPendingTransactions();
     expect(r['synced'], 1);
     final tx = await onlyTx();

@@ -1,4 +1,5 @@
 import 'package:church/core/models/family_scope.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/constants/functions.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_model.dart';
@@ -274,8 +275,8 @@ class _ServantViewState extends State<ServantView>
               await _applyIndividualPoints(user, points, reason);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -343,6 +344,30 @@ class _ServantViewState extends State<ServantView>
               style: const TextStyle(fontFamily: 'Alexandria'),
             ),
             backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } on CouponInsufficientBalanceException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'الرصيد لا يكفي للخصم',
+              style: TextStyle(fontFamily: 'Alexandria'),
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } on CouponChildNotFoundException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'تعذر العثور على المخدوم',
+              style: TextStyle(fontFamily: 'Alexandria'),
+            ),
+            backgroundColor: Colors.red,
           ),
         );
       }
@@ -474,6 +499,8 @@ class _ServantViewState extends State<ServantView>
           );
         } on CouponWeeklyLimitException {
           continue; // child hit the weekly cap — skip awarding, keep going
+        } on CouponChildNotFoundException {
+          continue; // child no longer exists — skip, keep going
         }
 
         // Update local points

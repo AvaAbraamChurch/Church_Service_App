@@ -1,9 +1,15 @@
 import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/models/notification_model.dart';
+import '../../core/services/coupon_notification_router.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/styles/colors.dart';
+import '../../core/models/user/user_model.dart';
+import '../../core/repositories/users_reopsitory.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'notification_target.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -15,69 +21,138 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final NotificationService _notificationService = NotificationService();
   String _selectedFilter = 'all'; // all, unread, read
+  UserModel? _me;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      UsersRepository().getUserById(uid).then((u) {
+        if (mounted) setState(() => _me = u);
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    var ok = true;
+    try {
+      await _notificationService.markAllAsRead();
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok
+            ? 'تم وضع علامة مقروء على جميع الإشعارات'
+            : 'مقدرناش نعلّم الكل مقروء — جرّب تاني'),
+        backgroundColor: ok ? teal500 : Colors.red.shade700,
+      ),
+    );
+  }
+
+  /// Opens what the notification is about; falls back to the details sheet.
+  void _openNotification(NotificationModel n) {
+    if (!n.isRead) {
+      _notificationService.markAsRead(n.id).catchError((Object e) {
+        debugPrint('markAsRead failed: $e');
+      });
+    }
+    final t = resolveNotificationTarget(n);
+    if (t == NotificationTarget.coupons) {
+      CouponNotificationRouter(navigatorKey: appNavigatorKey).open({
+        'type': 'coupon_update',
+        if (n.userId != null && n.userId!.isNotEmpty) 'userId': n.userId,
+      });
+      return;
+    }
+    final me = _me;
+    final screen = me == null ? null : screenForTarget(t, n, me);
+    if (screen == null) {
+      _showNotificationDetails(n);
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
 
   @override
   Widget build(BuildContext context) {
     return ThemedScaffold(
       appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          _buildFilterChips(),
-          Expanded(
-            child: StreamBuilder<List<NotificationModel>>(
-              stream: _notificationService.getUserNotifications(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return _buildLoadingState();
-                }
-
-                if (snapshot.hasError) {
-                  return _buildErrorState(snapshot.error.toString());
-                }
-
-                final notifications = snapshot.data ?? [];
-                final filteredNotifications = _filterNotifications(notifications);
-
-                if (filteredNotifications.isEmpty) {
-                  return _buildEmptyState();
-                }
-
-                return _buildNotificationsList(filteredNotifications);
-              },
-            ),
-          ),
-        ],
+      body: StreamBuilder<List<NotificationModel>>(
+        stream: _notificationService.getUserNotifications(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return _buildLoadingState();
+          }
+          if (snapshot.hasError) {
+            return _buildErrorState(snapshot.error.toString());
+          }
+          final notifications = snapshot.data ?? [];
+          final filteredNotifications = _filterNotifications(notifications);
+          return Column(
+            children: [
+              _buildFilterChips(notifications),
+              Expanded(
+                child: filteredNotifications.isEmpty
+                    ? _buildEmptyState()
+                    : _buildNotificationsList(filteredNotifications),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: teal500.withValues(alpha: 0.95),
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: Colors.white,
       elevation: 0,
-      title: const Text(
-        'الإشعارات',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-        ),
+      titleSpacing: 16,
+      title: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Stitch.gold.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.notifications_rounded,
+              color: Stitch.gold,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Text(
+            'التنبيهات',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
       ),
-      centerTitle: true,
+      centerTitle: false,
       actions: [
+        TextButton.icon(
+          key: const Key('notif-mark-all'),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFF7FE6EC)),
+          onPressed: _markAllRead,
+          icon: const Icon(Icons.done_all_rounded, size: 18),
+          label: const Text('الكل مقروء', style: TextStyle(fontSize: 12)),
+        ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert, color: Colors.white),
           onSelected: (value) async {
             if (value == 'mark_all_read') {
-              await _notificationService.markAllAsRead();
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تم وضع علامة مقروء على جميع الإشعارات'),
-                    backgroundColor: teal500,
-                  ),
-                );
-              }
+              await _markAllRead();
             } else if (value == 'clear_all') {
               _showClearAllDialog();
             }
@@ -109,63 +184,65 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _buildFilterChips() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.9),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+  Widget _buildFilterChips(List<NotificationModel> all) {
+    final unread = all.where((n) => !n.isRead).length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _buildFilterChip('الكل', 'all'),
-          const SizedBox(width: 12),
-          _buildFilterChip('غير المقروءة', 'unread'),
-          const SizedBox(width: 12),
-          _buildFilterChip('المقروءة', 'read'),
+          _buildFilterChip('الكل', 'all', all.length),
+          const SizedBox(width: 8),
+          _buildFilterChip('غير مقروءة', 'unread', unread),
+          const SizedBox(width: 8),
+          _buildFilterChip('المقروءة', 'read', all.length - unread),
         ],
       ),
     );
   }
 
-  Widget _buildFilterChip(String label, String value) {
+  Widget _buildFilterChip(String label, String value, int count) {
+    const gold = Color(0xFFD3A34E);
     final isSelected = _selectedFilter == value;
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedFilter = value;
-        });
-      },
+      key: Key('notif-filter-$value'),
+      onTap: () => setState(() => _selectedFilter = value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? teal500 : Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: teal500.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : [],
+          color: isSelected ? gold : const Color(0xB3004D56),
+          borderRadius: BorderRadius.circular(999),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.grey.shade700,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 14,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? const Color(0xFF003844) : Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0x33003844)
+                    : Colors.white.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  color: isSelected ? const Color(0xFF003844) : Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -183,14 +260,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildNotificationsList(List<NotificationModel> notifications) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: notifications.length,
-      itemBuilder: (context, index) {
-        final notification = notifications[index];
-        return _buildNotificationCard(notification);
-      },
-    );
+    final now = DateTime.now();
+    final items = <Widget>[];
+    String? last;
+    for (final n in notifications) {
+      final label = NotificationsScreenDays.label(n.timestamp, now);
+      if (label != last) {
+        last = label;
+        items.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 8),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFFD3A34E),
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        );
+      }
+      items.add(_buildNotificationCard(n));
+    }
+    return ListView(padding: const EdgeInsets.all(16), children: items);
   }
 
   Widget _buildNotificationCard(NotificationModel notification) {
@@ -397,32 +490,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         );
       },
       child: GestureDetector(
-        onTap: () {
-          if (!notification.isRead) {
-            _notificationService.markAsRead(notification.id);
-          }
-          _showNotificationDetails(notification);
-        },
+        onTap: () => _openNotification(notification),
+        onLongPress: () => _showNotificationDetails(notification),
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: notification.isRead ? 0.85 : 0.95),
-            borderRadius: BorderRadius.circular(16),
+            color: notification.isRead
+                ? const Color(0x80004D56)
+                : const Color(0xCC004D56),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: notification.isRead
-                  ? Colors.grey.shade300
-                  : typeColor.withValues(alpha: 0.3),
-              width: notification.isRead ? 1 : 2,
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : const Color(0xFFD3A34E).withValues(alpha: 0.45),
+              width: notification.isRead ? 1 : 1.5,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: notification.isRead
-                    ? Colors.black.withValues(alpha: 0.05)
-                    : typeColor.withValues(alpha: 0.15),
-                blurRadius: notification.isRead ? 4 : 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -434,12 +516,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: typeColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: typeColor.withValues(alpha: 0.3),
-                      width: 2,
-                    ),
+                    color: typeColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
                     typeIcon,
@@ -463,7 +541,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 fontWeight: notification.isRead
                                     ? FontWeight.w600
                                     : FontWeight.bold,
-                                color: Colors.black87,
+                                color: Colors.white,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -484,28 +562,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         notification.body,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
-                          color: Colors.grey.shade700,
-                          height: 1.4,
+                          color: Color(0xB3E6FAF6),
+                          height: 1.5,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if ((notification.imageUrl ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          key: const Key('notif-card-image'),
+                          borderRadius: BorderRadius.circular(12),
+                          child: AspectRatio(
+                            aspectRatio: 2,
+                            child: Image.network(
+                              notification.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Row(
                         children: [
                           Icon(
                             Icons.access_time,
                             size: 14,
-                            color: Colors.grey.shade500,
+                            color: Color(0x99E6FAF6),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             _formatTimestamp(notification.timestamp),
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade500,
+                              color: Color(0x99E6FAF6),
                             ),
                           ),
                           if (notification.type != null) ...[
@@ -534,6 +628,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ],
                   ),
                 ),
+                if (resolveNotificationTarget(notification) !=
+                    NotificationTarget.details)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 8),
+                    child: Icon(
+                      Icons.chevron_left_rounded,
+                      color: Color(0xFFD3A34E),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -620,10 +723,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             const SizedBox(height: 24),
             const Text(
-              'لا توجد إشعارات',
+              'صندوق التنبيهات هادئ ومبارك ✨',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
             const SizedBox(height: 8),
@@ -633,9 +738,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   : _selectedFilter == 'read'
                       ? 'ليس لديك إشعارات مقروءة'
                       : 'ستظهر إشعاراتك هنا',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey.shade600,
+              style: const TextStyle(
+                fontSize: 15,
+                color: Color(0xB3E6FAF6),
               ),
               textAlign: TextAlign.center,
             ),
@@ -763,6 +868,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   ),
                                 );
                               },
+                            ),
+                          ),
+                        ],
+                        if (resolveNotificationTarget(notification) !=
+                            NotificationTarget.details) ...[
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            key: const Key('notif-open'),
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              _openNotification(notification);
+                            },
+                            icon: const Icon(Icons.open_in_new_rounded),
+                            label: Text(
+                              resolveNotificationTarget(notification).openLabel,
                             ),
                           ),
                         ],
@@ -973,6 +1093,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return sage500;
       case 'message':
         return teal300;
+      case 'coupon_update':
+        return brown500;
       case 'alert':
       case 'warning':
         return red500;
@@ -991,6 +1113,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.event;
       case 'message':
         return Icons.message;
+      case 'coupon_update':
+        return Icons.confirmation_number;
       case 'alert':
       case 'warning':
         return Icons.warning;
@@ -1033,5 +1157,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } else {
       return DateFormat('dd/MM/yyyy').format(timestamp);
     }
+  }
+}
+
+/// «اليوم» / «أمس» / d/m/y — section label for a notification's day.
+class NotificationsScreenDays {
+  static String label(DateTime t, DateTime now) {
+    final d = DateTime(t.year, t.month, t.day);
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = today.difference(d).inDays;
+    if (diff == 0) return 'اليوم';
+    if (diff == 1) return 'أمس';
+    return '${t.day}/${t.month}/${t.year}';
   }
 }

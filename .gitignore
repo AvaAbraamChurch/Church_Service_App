@@ -57,6 +57,7 @@ app.*.map.json
 /functions/run.txt
 /functions/.env.local
 
+/release
 
 /lib/admin
 /lib/admin/migration_screen.dart

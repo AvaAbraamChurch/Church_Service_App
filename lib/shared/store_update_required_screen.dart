@@ -1,4 +1,5 @@
 import 'package:church/core/services/store_access_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
@@ -56,8 +57,8 @@ class StoreUpdateRequiredScreen extends StatelessWidget {
                 icon: const Icon(Icons.download),
                 label: const Text('تحديث الآن'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: teal500,
-                  foregroundColor: Colors.white,
+                  backgroundColor: readableFilled(teal500),
+                  foregroundColor: onColorFor(readableFilled(teal500)),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 28,
                     vertical: 14,

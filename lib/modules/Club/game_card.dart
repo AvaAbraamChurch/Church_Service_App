@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/blocs/club/club_cubit.dart';
@@ -153,7 +154,9 @@ class GameCard extends StatelessWidget {
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10)),
                               backgroundColor: Colors.amber.withOpacity(0.15),
-                              foregroundColor: Colors.amber.shade800,
+                              foregroundColor: readableOn(
+                                  colorScheme.surface, Colors.amber.shade800,
+                                  minRatio: 5.0),
                             ),
                             child: const Text('احجز دورك',
                                 style: TextStyle(fontSize: 12)),
@@ -286,7 +289,8 @@ class _QueueBadge extends StatelessWidget {
           style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
             minimumSize: const Size(0, 28),
-            foregroundColor: Colors.red.shade400,
+            foregroundColor: readableOn(
+                Theme.of(context).colorScheme.surface, Colors.red.shade400),
           ),
           child: const Text('إلغاء الحجز', style: TextStyle(fontSize: 11)),
         ),

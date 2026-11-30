@@ -22,6 +22,12 @@ class AudioPlayerService {
   final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
   final ValueNotifier<bool> isLoadingNotifier = ValueNotifier(false);
 
+  /// Playback speed (1.0 = normal) and repeat-one, for the hymn player.
+  final ValueNotifier<double> rateNotifier = ValueNotifier(1.0);
+  final ValueNotifier<bool> loopNotifier = ValueNotifier(false);
+
+  bool _initialized = false;
+
   AudioPlayer get audioPlayer => _audioPlayer;
   PlayerState get playerState => _playerState;
   Duration get duration => _duration;
@@ -30,6 +36,9 @@ class AudioPlayerService {
 
   /// Initialize the audio player with listeners
   void initialize() {
+    // Singleton: listeners must be attached once, not on every screen open.
+    if (_initialized) return;
+    _initialized = true;
     _audioPlayer.onPlayerStateChanged.listen((state) {
       _playerState = state;
       playerStateNotifier.value = state;
@@ -72,6 +81,9 @@ class AudioPlayerService {
             ? DeviceFileSource(filePath)
             : UrlSource(audioUrl);
         await _audioPlayer.play(source);
+        if (rateNotifier.value != 1.0) {
+          await _audioPlayer.setPlaybackRate(rateNotifier.value);
+        }
       }
     } catch (e) {
       rethrow;
@@ -101,6 +113,28 @@ class AudioPlayerService {
   /// Seek to a specific position
   Future<void> seek(Duration position) async {
     await _audioPlayer.seek(position);
+  }
+
+  /// Speed: 0.75 / 1.0 / 1.25 … (kept across hymns).
+  Future<void> setRate(double rate) async {
+    rateNotifier.value = rate;
+    await _audioPlayer.setPlaybackRate(rate);
+  }
+
+  /// Repeat the current hymn when it ends.
+  Future<void> setLoop(bool loop) async {
+    loopNotifier.value = loop;
+    await _audioPlayer.setReleaseMode(
+      loop ? ReleaseMode.loop : ReleaseMode.stop,
+    );
+  }
+
+  /// Jump forward/back by [delta], clamped to the track.
+  Future<void> skip(Duration delta) async {
+    var p = _position + delta;
+    if (p < Duration.zero) p = Duration.zero;
+    if (_duration > Duration.zero && p > _duration) p = _duration;
+    await _audioPlayer.seek(p);
   }
 
   /// Set volume (0.0 to 1.0)

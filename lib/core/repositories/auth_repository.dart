@@ -1,4 +1,5 @@
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/services/active_family.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -119,10 +120,12 @@ class AuthRepository {
           .collection('users')
           .doc(user.uid)
           .get(const GetOptions(source: Source.cache));
-      if (cached.exists) return UserModel.fromDocumentSnapshot(cached);
+      if (cached.exists) {
+        return ActiveFamily.applyForMe(UserModel.fromDocumentSnapshot(cached));
+      }
     } catch (_) { /* cache miss — continue to server */ }
     final doc = await _firestore.collection('users').doc(user.uid).get();
-    return UserModel.fromDocumentSnapshot(doc);
+    return ActiveFamily.applyForMe(UserModel.fromDocumentSnapshot(doc));
   }
 
   /// Validate Firebase Auth token with custom session timeout

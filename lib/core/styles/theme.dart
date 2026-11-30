@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'button_themes.dart';
 import 'colors.dart';
 import 'app_dimens.dart';
 
@@ -15,6 +16,12 @@ import 'app_dimens.dart';
 // ---------------------------------------------------------------------------
 
 const String _fontFamily = 'Alexandria';
+
+// Stitch "Sacred Teal & Radiant Gold" tokens (DESIGN.md).
+const Color _kGround = teal900; // #003844
+const Color _kGlassFill = Color(0x14FFFFFF); // white @ 8%
+const Color _kGlassBorder = Color(0x26FFFFFF); // white @ 15%
+const Color _kInk = Color(0xFFE6FAF6); // near-white, teal tinted
 
 // A type scale built for Arabic first: generous line height (Arabic script
 // needs vertical room) and clear jumps between levels. Colors are left as the
@@ -114,9 +121,22 @@ const TextTheme _textTheme = TextTheme(
   ),
 );
 
-ThemeData theme = ThemeData(
+ThemeData theme = _withButtons(ThemeData(
   useMaterial3: true,
-  colorSchemeSeed: teal100,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: teal500,
+    brightness: Brightness.dark,
+  ).copyWith(
+    surface: _kGround,
+    surfaceContainerLowest: Color(0xFF002F38),
+    surfaceContainerLow: Color(0xFF00404B),
+    surfaceContainer: teal800,
+    surfaceContainerHigh: teal800,
+    surfaceContainerHighest: teal700,
+    primary: teal500,
+    secondary: brown300,
+    error: Color(0xFFFFB4AB),
+  ),
   scaffoldBackgroundColor: AppColors.background,
   fontFamily: _fontFamily,
   textTheme: _textTheme,
@@ -134,19 +154,55 @@ ThemeData theme = ThemeData(
 
   appBarTheme: const AppBarTheme(
     titleSpacing: AppSpacing.xl,
-    backgroundColor: AppColors.primaryLight,
+    backgroundColor: Colors.transparent,
+    surfaceTintColor: Colors.transparent,
+    foregroundColor: _kInk,
     elevation: 0.0,
     scrolledUnderElevation: 0.0,
     centerTitle: false,
     titleTextStyle: TextStyle(
-      color: Colors.black,
+      color: _kInk,
       fontSize: 20.0,
       fontWeight: FontWeight.bold,
       fontFamily: _fontFamily,
     ),
     iconTheme: IconThemeData(
-      color: Colors.black,
+      color: _kInk,
     ),
+    actionsIconTheme: IconThemeData(
+      color: _kInk,
+    ),
+  ),
+
+  // Glass tiles: translucent fill, hairline border, radius 20, soft glow.
+  cardTheme: CardThemeData(
+    color: _kGlassFill,
+    surfaceTintColor: Colors.transparent,
+    shadowColor: Color(0x59003844),
+    elevation: 0,
+    margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(
+      borderRadius: AppRadius.card,
+      side: BorderSide(color: _kGlassBorder),
+    ),
+  ),
+
+  listTileTheme: const ListTileThemeData(
+    textColor: _kInk,
+    iconColor: _kInk,
+  ),
+
+  switchTheme: SwitchThemeData(
+    thumbColor: WidgetStateProperty.all(Colors.white),
+    trackColor: WidgetStateProperty.resolveWith((s) =>
+        s.contains(WidgetState.selected) ? teal500 : const Color(0x33FFFFFF)),
+    trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+  ),
+
+  chipTheme: ChipThemeData(
+    shape: const StadiumBorder(side: BorderSide(color: _kGlassBorder)),
+    backgroundColor: teal800,
+    side: const BorderSide(color: _kGlassBorder),
   ),
 
   bottomNavigationBarTheme: const BottomNavigationBarThemeData(
@@ -159,12 +215,6 @@ ThemeData theme = ThemeData(
     unselectedLabelStyle: TextStyle(fontFamily: _fontFamily, fontSize: 12),
   ),
 
-  floatingActionButtonTheme: const FloatingActionButtonThemeData(
-    backgroundColor: AppColors.primaryDeep,
-    foregroundColor: Colors.white,
-    shape: CircleBorder(),
-  ),
-
   buttonTheme: ButtonThemeData(
     buttonColor: AppColors.primaryLight,
     shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
@@ -174,8 +224,6 @@ ThemeData theme = ThemeData(
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       minimumSize: const Size(double.infinity, 50),
-      backgroundColor: AppColors.primaryLight,
-      foregroundColor: Colors.black,
       elevation: 0,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
       textStyle: const TextStyle(
@@ -188,7 +236,6 @@ ThemeData theme = ThemeData(
 
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
-      foregroundColor: AppColors.primaryLight,
       textStyle: const TextStyle(
         fontFamily: _fontFamily,
         fontWeight: FontWeight.w600,
@@ -196,17 +243,23 @@ ThemeData theme = ThemeData(
     ),
   ),
 
+  floatingActionButtonTheme: const FloatingActionButtonThemeData(
+    shape: CircleBorder(),
+  ),
+
   // Input fields: brand the focus state (was an off-brand Colors.blue in the
   // shared field widgets) without forcing a fill, so screens that paint their
   // own fields are unaffected.
   inputDecorationTheme: InputDecorationTheme(
-    border: const OutlineInputBorder(borderRadius: AppRadius.input),
+    filled: true,
+    fillColor: const Color(0x99004D56),
+    border: const OutlineInputBorder(borderRadius: AppRadius.button),
     enabledBorder: OutlineInputBorder(
-      borderRadius: AppRadius.input,
+      borderRadius: AppRadius.button,
       borderSide: BorderSide(color: AppColors.borderStrong),
     ),
     focusedBorder: const OutlineInputBorder(
-      borderRadius: AppRadius.input,
+      borderRadius: AppRadius.button,
       borderSide: BorderSide(color: AppColors.primary, width: 2),
     ),
     errorStyle: const TextStyle(color: AppColors.danger, fontFamily: _fontFamily),
@@ -217,9 +270,29 @@ ThemeData theme = ThemeData(
   // Dialogs / sheets: only shape is imposed (rounded), so existing colors and
   // text contrast are untouched — just softer, consistent corners.
   dialogTheme: const DialogThemeData(
-    shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
+    backgroundColor: teal800,
+    surfaceTintColor: Colors.transparent,
+    titleTextStyle: TextStyle(
+      fontFamily: _fontFamily,
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+      color: _kInk,
+    ),
+    contentTextStyle: TextStyle(
+      fontFamily: _fontFamily,
+      fontSize: 14,
+      height: 1.55,
+      color: _kInk,
+    ),
+    shape: RoundedRectangleBorder(
+      borderRadius: AppRadius.card,
+      side: BorderSide(color: _kGlassBorder),
+    ),
   ),
   bottomSheetTheme: const BottomSheetThemeData(
+    backgroundColor: teal800,
+    surfaceTintColor: Colors.transparent,
+    modalBackgroundColor: teal800,
     shape: RoundedRectangleBorder(borderRadius: AppRadius.sheet),
   ),
   popupMenuTheme: const PopupMenuThemeData(
@@ -264,4 +337,16 @@ ThemeData theme = ThemeData(
       insets: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     ),
   ),
-);
+));
+
+/// Applies the contrast-checked button themes. Dialogs/sheets keep the Material
+/// default light surface (no override in this theme), so text/outlined/icon
+/// buttons are tuned for that surface using the dark brand teal.
+ThemeData _withButtons(ThemeData base) => withReadableButtons(
+      base,
+      filled: AppColors.primaryLight,
+      fab: AppColors.primaryDeep,
+      surface: teal800,
+      link: teal200,
+      fontFamily: _fontFamily,
+    );

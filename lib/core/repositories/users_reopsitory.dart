@@ -1,4 +1,5 @@
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/services/active_family.dart';
 import 'package:church/core/services/family_restamp_service.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -101,6 +102,27 @@ class UsersRepository {
         );
   }
 
+  /// One-shot variant of [getUsersByMultipleTypes] (same filters). Reads from
+  /// the server by default so balances are never served from the local cache.
+  Future<List<UserModel>> fetchUsersByMultipleTypes(
+    String userClass,
+    List<String> userTypes,
+    String gender, {
+    Source source = Source.server,
+  }) async {
+    final snapshot = await _firestore
+        .collection('users')
+        .where('userType', whereIn: userTypes)
+        .where('userClass', isEqualTo: userClass)
+        .where('gender', isEqualTo: gender)
+        .orderBy('fullName')
+        .get(GetOptions(source: source));
+    return snapshot.docs
+        .map((doc) =>
+            UserModel.fromJson(doc.data()..putIfAbsent('id', () => doc.id)))
+        .toList();
+  }
+
   Stream<List<UserModel>> getUsersByMultipleTypesForPriest(
     List<String> userTypes,
   ) {
@@ -130,7 +152,9 @@ class UsersRepository {
     try {
       final doc = await _firestore.collection('users').doc(userId).get();
       if (doc.exists) {
-        return UserModel.fromJson(doc.data()!..putIfAbsent('id', () => doc.id));
+        return ActiveFamily.applyForMe(
+          UserModel.fromJson(doc.data()!..putIfAbsent('id', () => doc.id)),
+        );
       }
       return Future.error('User not found');
     } catch (e) {
@@ -146,7 +170,9 @@ class UsersRepository {
         .snapshots()
         .map(
           (doc) => doc.exists && doc.data() != null
-              ? UserModel.fromJson(doc.data()!..putIfAbsent('id', () => doc.id))
+              ? ActiveFamily.applyForMe(
+                  UserModel.fromJson(doc.data()!..putIfAbsent('id', () => doc.id)),
+                )
               : null,
         );
   }

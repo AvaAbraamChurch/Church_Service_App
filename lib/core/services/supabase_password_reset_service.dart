@@ -1,62 +1,39 @@
 // lib/core/services/supabase_password_reset_service.dart
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart'
     show kDebugMode, kReleaseMode, debugPrint;
 import 'package:http/http.dart' as http;
 
-/// Service for calling Supabase Edge Function to reset Firebase passwords
+/// Resets a user's Firebase password through the `admin-reset-password`
+/// Supabase Edge Function.
 ///
-/// This service calls a Supabase Edge Function that:
-/// 1. Validates admin authentication via API key header
-/// 2. Resets password in Firebase Authentication via REST API
-/// 3. Optionally updates Firestore with reset flags
-/// 4. Returns the temporary password (only in development mode)
-///
-/// ⚠️ Security: Never expose ADMIN_API_KEY in client code in production.
-/// Use a backend proxy or secure storage for production apps.
+/// Security: the request carries the signed-in admin's **Firebase ID token**;
+/// the function verifies it and checks the caller is a priest or `isAdmin`.
+/// No shared API key is built into the app.
 class SupabasePasswordResetService {
-  // 👇 Load from environment/secure storage - NEVER hardcode in production
   final String functionUrl;
-  final String adminApiKey;
   final Duration timeout;
+
+  /// Returns the caller's Firebase ID token (overridable in tests).
+  final Future<String?> Function() idToken;
 
   SupabasePasswordResetService({
     String? functionUrl,
-    String? adminApiKey,
+    Future<String?> Function()? idToken,
     this.timeout = const Duration(seconds: 30),
   }) : functionUrl = functionUrl ?? _resolveFunctionUrl(),
-       adminApiKey = adminApiKey ?? _resolveAdminApiKey();
+       idToken =
+           idToken ?? (() async => FirebaseAuth.instance.currentUser?.getIdToken());
 
-  // String.fromEnvironment must be used with compile-time constant keys.
   static String _resolveFunctionUrl() {
     const fromDefine = String.fromEnvironment(
       'SUPABASE_FUNCTION_URL',
       defaultValue: '',
     );
     if (fromDefine.isNotEmpty) return fromDefine;
-
-    final fromProcess = Platform.environment['SUPABASE_FUNCTION_URL'];
-    if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
-
-    return 'https://pfytemzrsgcptoxqywjs.supabase.co/functions/v1/reset-password';
-  }
-
-  // String.fromEnvironment must be used with compile-time constant keys.
-  static String _resolveAdminApiKey() {
-    const fromDefine = String.fromEnvironment(
-      'ADMIN_API_KEY',
-      defaultValue:
-          'd466a9813c9038a9b1ebf32a5af5d65994ebcb4176bbbdf506907816bf17476d',
-    );
-    if (fromDefine.isNotEmpty) return fromDefine;
-
-    final fromProcess = Platform.environment['ADMIN_API_KEY'];
-    if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
-
-    return '';
+    return 'https://pfytemzrsgcptoxqywjs.supabase.co/functions/v1/admin-reset-password';
   }
 
   /// Reset Firebase password via Supabase Edge Function
@@ -82,11 +59,9 @@ class SupabasePasswordResetService {
       throw ArgumentError('Either email or uid must be provided');
     }
 
-    // Validate admin API key is set
-    if (adminApiKey.isEmpty) {
-      throw Exception(
-        'ADMIN_API_KEY not configured. Set via --dart-define or secure storage.',
-      );
+    final token = await idToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('يجب تسجيل الدخول كأدمن لإعادة تعيين كلمة السر');
     }
 
     try {
@@ -97,8 +72,7 @@ class SupabasePasswordResetService {
             Uri.parse(functionUrl),
             headers: {
               'Content-Type': 'application/json',
-              'apikey': adminApiKey, // 🔐 Admin authentication header
-              'User-Agent': 'ChurchApp/1.0', // Optional: for logging
+              'Authorization': 'Bearer $token',
             },
             body: jsonEncode({
               if (email != null) 'email': email,
@@ -114,9 +88,9 @@ class SupabasePasswordResetService {
 
       // Handle HTTP status codes
       if (response.statusCode == 401) {
-        throw Exception(
-          'Unauthorized: Invalid ADMIN_API_KEY or missing authentication',
-        );
+        throw Exception('انتهت الجلسة، سجّل الدخول تاني');
+      } else if (response.statusCode == 403) {
+        throw Exception('الحساب ده مش أدمن — مش مسموح بإعادة تعيين كلمات السر');
       } else if (response.statusCode == 404) {
         throw Exception('User not found in Firebase Authentication');
       } else if (response.statusCode >= 500) {
@@ -131,8 +105,7 @@ class SupabasePasswordResetService {
       final Map<String, dynamic> responseData;
       try {
         responseData = jsonDecode(response.body) as Map<String, dynamic>;
-        debugPrint('✅ Edge Function response data: $responseData');
-      } catch (e) {
+        } catch (e) {
         throw Exception('Failed to parse response JSON: ${response.body}');
       }
 

@@ -6,13 +6,13 @@ import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/styles/colors.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/visit_enum.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/blocs/attendance/attendance_states.dart';
-import '../../../core/styles/themeScaffold.dart';
 
 /// Priest can create visits for all user types and see all visits history
 class VisitPriestView extends StatefulWidget {
@@ -174,8 +174,11 @@ class _VisitPriestViewState extends State<VisitPriestView> {
       value: widget.attendanceCubit,
       child: BlocConsumer<AttendanceCubit, AttendanceState>(
         builder: (BuildContext context, state) {
-          return ThemedScaffold(
-            appBar: AppBar(title: const Text('الإفتقادات'), centerTitle: true),
+          return StitchScaffold(
+            appBar: const StitchPageHeader(
+              title: 'الإفتقادات',
+              icon: Icons.home_rounded,
+            ),
             body: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,7 +188,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                   Container(
                     padding: const EdgeInsets.all(24.0),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Stitch.card,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: teal300, width: 1),
                     ),
@@ -220,7 +223,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: teal900,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -228,7 +231,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 'سجل زيارات مخدومي اسرتك',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[600],
+                                  color: Stitch.inkMuted,
                                 ),
                               ),
                             ],
@@ -242,11 +245,11 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                   // Create Visit Card with modern design
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Stitch.card,
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.blue.shade100.withValues(alpha: 0.5),
+                          color: Colors.transparent,
                           blurRadius: 20,
                           spreadRadius: 2,
                           offset: const Offset(0, 4),
@@ -263,12 +266,12 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
+                                  color: Colors.white.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
                                   Icons.add_circle_outline,
-                                  color: teal900,
+                                  color: Colors.white,
                                   size: 24,
                                 ),
                               ),
@@ -278,7 +281,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                  color: teal900,
+                                  color: Colors.white,
                                 ),
                               ),
                             ],
@@ -288,11 +291,13 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           // Child Search Field
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.grey[50],
+                              color: Colors.white.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey.shade200),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                             ),
                             child: TextField(
+                              style: const TextStyle(color: Colors.white),
+                              cursorColor: Stitch.gold,
                               controller: childSearchController,
                               onChanged: (value) {
                                 if (mounted) {
@@ -307,10 +312,10 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                               },
                               decoration: InputDecoration(
                                 labelText: 'ابحث عن مخدوم',
-                                labelStyle: TextStyle(color: teal900),
+                                labelStyle: TextStyle(color: Colors.white),
                                 hintText: 'اكتب اسم المخدوم للبحث...',
                                 hintStyle: TextStyle(
-                                  color: Colors.grey[400],
+                                  color: Stitch.inkMuted,
                                   fontSize: 14,
                                 ),
                                 border: InputBorder.none,
@@ -318,12 +323,12 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                   horizontal: 16,
                                   vertical: 12,
                                 ),
-                                prefixIcon: Icon(Icons.search, color: teal900),
+                                prefixIcon: Icon(Icons.search, color: Colors.white),
                                 suffixIcon: childSearchQuery.isNotEmpty
                                     ? IconButton(
                                         icon: Icon(
                                           Icons.clear,
-                                          color: Colors.grey[600],
+                                          color: Stitch.inkMuted,
                                         ),
                                         onPressed: () {
                                           if (mounted) {
@@ -343,15 +348,15 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           // Child Dropdown with modern styling
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.grey[50],
+                              color: Colors.white.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey.shade200),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                             ),
                             child: DropdownButtonFormField<UserModel>(
                               initialValue: selectedChild,
                               decoration: InputDecoration(
                                 labelText: 'اختر المخدوم',
-                                labelStyle: TextStyle(color: teal900),
+                                labelStyle: TextStyle(color: Colors.white),
                                 border: InputBorder.none,
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -359,10 +364,11 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 ),
                                 prefixIcon: Icon(
                                   Icons.person_outline,
-                                  color: teal900,
+                                  color: Colors.white,
                                 ),
                               ),
-                              dropdownColor: Colors.white,
+                              dropdownColor: Stitch.ground,
+                              style: const TextStyle(color: Colors.white, fontFamily: 'Alexandria'),
                               items: children.map((child) {
                                 return DropdownMenuItem(
                                   value: child,
@@ -407,7 +413,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: teal900,
+                              color: Colors.white,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -439,7 +445,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                           : null,
                                       color: isSelected
                                           ? null
-                                          : Colors.grey[100],
+                                          : Colors.white.withValues(alpha: 0.06),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: isSelected ? teal500 : teal300,
@@ -465,7 +471,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                               : Icons.phone,
                                           color: isSelected
                                               ? Colors.white
-                                              : teal700,
+                                              : Stitch.aqua,
                                           size: 28,
                                         ),
                                         const SizedBox(height: 8),
@@ -476,7 +482,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                             fontWeight: FontWeight.bold,
                                             color: isSelected
                                                 ? Colors.white
-                                                : teal900,
+                                                : Colors.white,
                                           ),
                                           textAlign: TextAlign.center,
                                         ),
@@ -495,7 +501,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: teal900,
+                              color: Colors.white,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -503,11 +509,13 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           if (servants.length > 1)
                             Container(
                               decoration: BoxDecoration(
-                                color: Colors.grey[50],
+                                color: Colors.white.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.grey.shade200),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                               ),
                               child: TextField(
+                                style: const TextStyle(color: Colors.white),
+                                cursorColor: Stitch.gold,
                                 controller: servantSearchController,
                                 onChanged: (value) {
                                   if (mounted) {
@@ -518,10 +526,10 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 },
                                 decoration: InputDecoration(
                                   labelText: 'ابحث عن خادم',
-                                  labelStyle: TextStyle(color: teal900),
+                                  labelStyle: TextStyle(color: Colors.white),
                                   hintText: 'اكتب اسم الخادم للبحث...',
                                   hintStyle: TextStyle(
-                                    color: Colors.grey[400],
+                                    color: Stitch.inkMuted,
                                     fontSize: 14,
                                   ),
                                   border: InputBorder.none,
@@ -537,7 +545,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                       ? IconButton(
                                           icon: Icon(
                                             Icons.clear,
-                                            color: Colors.grey[600],
+                                            color: Stitch.inkMuted,
                                           ),
                                           onPressed: () {
                                             if (mounted) {
@@ -582,7 +590,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                         Icon(
                                           Icons.check_circle,
                                           size: 14,
-                                          color: Colors.green[700],
+                                          color: Colors.green[300],
                                         ),
                                       ],
                                     ],
@@ -600,11 +608,12 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                           }
                                         },
                                   backgroundColor: isCurrentUser
-                                      ? Colors.green[50]
-                                      : Colors.blue.shade50,
+                                      ? const Color(0xFF1E4D3A)
+                                      : const Color(0xFF0B4A55),
+                                  side: BorderSide.none,
                                   labelStyle: TextStyle(
                                     color: isCurrentUser
-                                        ? Colors.green[900]
+                                        ? Colors.green[200]
                                         : teal900,
                                   ),
                                 );
@@ -615,9 +624,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                             Container(
                               constraints: const BoxConstraints(maxHeight: 150),
                               decoration: BoxDecoration(
-                                color: Colors.grey[50],
+                                color: Colors.white.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.grey.shade200),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                               ),
                               child: ListView.builder(
                                 shrinkWrap: true,
@@ -637,9 +646,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? (isCurrentUser
-                                                ? Colors.green[50]
-                                                : Colors.blue.shade50)
-                                          : Colors.white,
+                                                ? Colors.green.withValues(alpha: 0.18)
+                                                : Colors.white.withValues(alpha: 0.08))
+                                          : Colors.white.withValues(alpha: 0.04),
                                       borderRadius: BorderRadius.circular(8),
                                       border: isCurrentUser
                                           ? Border.all(
@@ -660,9 +669,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                                     : FontWeight.normal,
                                                 color: isSelected
                                                     ? (isCurrentUser
-                                                          ? Colors.green[900]
+                                                          ? Colors.green[200]
                                                           : teal900)
-                                                    : Colors.black87,
+                                                    : Colors.white,
                                               ),
                                             ),
                                           ),
@@ -723,9 +732,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           // Notes Field with modern design
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.grey[50],
+                              color: Colors.white.withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey.shade200),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                             ),
                             child: TextField(
                               controller: notesController,
@@ -733,10 +742,10 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                               style: const TextStyle(fontSize: 15),
                               decoration: InputDecoration(
                                 labelText: 'ملاحظات (اختياري)',
-                                labelStyle: TextStyle(color: teal700),
+                                labelStyle: TextStyle(color: Stitch.inkMuted),
                                 hintText: 'أضف أي ملاحظات حول الزيارة...',
                                 hintStyle: TextStyle(
-                                  color: Colors.grey[400],
+                                  color: Stitch.inkMuted,
                                   fontSize: 14,
                                 ),
                                 border: InputBorder.none,
@@ -817,7 +826,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                     ),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [teal100, teal50],
+                        colors: [Stitch.card, Stitch.card],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -825,14 +834,14 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.history, color: teal700, size: 24),
+                        Icon(Icons.history, color: Stitch.gold, size: 24),
                         const SizedBox(width: 12),
                         Text(
                           'سجل إفتقادات فصلي',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: teal900,
+                            color: Colors.white,
                           ),
                         ),
                       ],
@@ -866,7 +875,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Stitch.card,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -919,7 +928,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
-                  color: teal900,
+                  color: Colors.white,
                 ),
               ),
               subtitle: Container(
@@ -935,14 +944,14 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.event_note, size: 14, color: teal700),
+                    Icon(Icons.event_note, size: 14, color: Stitch.aqua),
                     const SizedBox(width: 6),
                     Text(
                       'عدد الإفتقادات: ${visits.length}',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: teal700,
+                        color: Stitch.aqua,
                       ),
                     ),
                   ],
@@ -954,7 +963,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                   color: teal50,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.keyboard_arrow_down, color: teal700),
+                child: Icon(Icons.keyboard_arrow_down, color: Stitch.aqua),
               ),
               children: visits.map((visit) => _buildVisitTile(visit)).toList(),
             ),
@@ -971,9 +980,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
         gradient: LinearGradient(
           colors: [
             visit.visitType == VisitType.home
-                ? Colors.blue.shade50
-                : Colors.green.shade50,
-            Colors.white,
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.green.withValues(alpha: 0.15),
+            Stitch.card,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1036,7 +1045,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           fontWeight: FontWeight.bold,
                           color: visit.visitType == VisitType.home
                               ? Colors.blue.shade800
-                              : Colors.green.shade800,
+                              : Colors.green.shade200,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1045,7 +1054,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           Icon(
                             Icons.access_time,
                             size: 14,
-                            color: Colors.grey[600],
+                            color: Stitch.inkMuted,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -1055,7 +1064,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                             ).format(visit.date),
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[700],
+                              color: Stitch.ink,
                             ),
                           ),
                         ],
@@ -1069,9 +1078,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Stitch.card,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1085,7 +1094,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: teal900,
+                          color: Colors.white,
                         ),
                       ),
                     ],
@@ -1110,7 +1119,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: teal900,
+                            color: Colors.white,
                           ),
                         ),
                       );
@@ -1146,7 +1155,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                                 visit.notes!,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.grey[700],
+                                  color: Stitch.ink,
                                   height: 1.4,
                                 ),
                               ),
@@ -1232,7 +1241,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: teal900,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1242,7 +1251,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
+                          color: Colors.white.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1250,7 +1259,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: teal700,
+                            color: Stitch.aqua,
                           ),
                         ),
                       ),
@@ -1300,9 +1309,9 @@ class _VisitPriestViewState extends State<VisitPriestView> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Stitch.card,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         ),
         child: Row(
           children: [
@@ -1323,7 +1332,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                     label,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[600],
+                      color: Stitch.inkMuted,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1333,7 +1342,7 @@ class _VisitPriestViewState extends State<VisitPriestView> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: teal900,
+                      color: Colors.white,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

@@ -67,6 +67,15 @@ class CloudinaryUploadService {
     );
   }
 
+  /// Upload an image attached to a sent notification.
+  Future<String> uploadNotificationImage(XFile image) async {
+    return _uploadImageBytes(
+      bytes: await image.readAsBytes(),
+      filename: image.name.isEmpty ? 'notification_image.jpg' : image.name,
+      folder: '$_baseFolder/notifications',
+    );
+  }
+
   Future<String> uploadCompetitionImage(File imageFile) {
     final imageName = imageFile.path.split(Platform.pathSeparator).last;
     return uploadImageFile(
@@ -122,12 +131,16 @@ class CloudinaryUploadService {
   ///
   /// [className] is used as a stable public ID so re-uploading a new PDF for
   /// the same class overwrites the previous file instead of orphaning it.
-  Future<String> uploadCurriculumPdf(File pdfFile, String className) {
+  Future<String> uploadCurriculumPdf(File pdfFile, String className) =>
+      uploadCurriculumPdfBytes(pdfFile.readAsBytesSync(), className);
+
+  /// Byte-based variant (works on web, where picked files have no path).
+  Future<String> uploadCurriculumPdfBytes(List<int> bytes, String className) {
     final safeClassName = className
         .trim()
         .replaceAll(RegExp(r'[^\w؀-ۿ]+'), '_');
     return _uploadRawBytes(
-      bytes: pdfFile.readAsBytesSync(),
+      bytes: bytes,
       filename: 'curriculum_$safeClassName.pdf',
       folder: '$_baseFolder/curriculum',
       publicId: 'curriculum/curriculum_$safeClassName',
@@ -262,6 +275,26 @@ class CloudinaryUploadService {
       folder: '$_baseFolder/hymns',
     );
   }
+
+  /// Pick a video from the gallery (lesson videos).
+  Future<XFile?> pickVideoFromGallery() =>
+      _picker.pickVideo(source: ImageSource.gallery);
+
+  /// Upload a weekly lesson's video (`video/upload`).
+  Future<String> uploadLessonVideo(XFile video, String className) async =>
+      _uploadVideoBytes(
+        bytes: await video.readAsBytes(),
+        filename: video.name.isEmpty ? 'lesson_video.mp4' : video.name,
+        folder: '$_baseFolder/curriculum_videos',
+      );
+
+  /// Upload a child's recorded hymn recitation (audio, `video/upload`).
+  Future<String> uploadHymnRecitation(File file, String childId) async =>
+      _uploadVideoBytes(
+        bytes: await file.readAsBytes(),
+        filename: 'recitation_$childId.m4a',
+        folder: '$_baseFolder/hymn_recitations',
+      );
 
   /// Uploads an audio/video file via Cloudinary's `video/upload` endpoint,
   /// with a larger size limit and longer timeout than images or PDFs.

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/modules/Store/cart_screen.dart';
 import 'package:church/modules/Store/order_tracking_screen.dart';
 import 'package:church/shared/widgets.dart';
@@ -19,6 +18,9 @@ import '../../core/services/store_access_service.dart';
 import '../../core/styles/colors.dart';
 import '../../core/utils/userType_enum.dart';
 import '../../shared/store_update_required_screen.dart';
+import '../../core/models/family_scope.dart';
+import '../Home/stitch_widgets.dart';
+import 'points_history_screen.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -51,6 +53,8 @@ class _StoreScreenState extends State<StoreScreen> {
   bool _isLoadingUser = true;
   bool _isCheckingAccess = true;
   bool _accessAllowed = true;
+  UserModel? _me;
+  Stream<int>? _balance;
 
   @override
   void initState() {
@@ -153,6 +157,12 @@ class _StoreScreenState extends State<StoreScreen> {
         if (userDoc.exists) {
           final userData = UserModel.fromMap(userDoc.data(), id: userId);
           setState(() {
+            _me = userData;
+            _balance = FirebaseFirestore.instance
+                .collection('users')
+                .doc(userId)
+                .snapshots()
+                .map((d) => (d.data()?['couponPoints'] as num?)?.toInt() ?? 0);
             _currentUserId = userId;
             _userClass = userData.userClass;
             _isChildUser = userData.userType == UserType.child;
@@ -242,10 +252,8 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isCheckingAccess) {
-      return ThemedScaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: teal100),
-        ),
+      return StitchScaffold(
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
     if (!_accessAllowed) {
@@ -257,41 +265,31 @@ class _StoreScreenState extends State<StoreScreen> {
       builder: (context, availabilitySnapshot) {
         final isStoreOpen = availabilitySnapshot.data ?? true;
 
-        return ThemedScaffold(
+        return StitchScaffold(
+          appBar: StitchPageHeader(
+            title: 'متجر الهدايا',
+            subtitle: 'استبدل كوبوناتك بهدايا',
+            icon: Icons.card_giftcard_rounded,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.receipt_long, color: Colors.white),
+                onPressed: () {
+                  navigateTo(context, OrderTrackingScreen());
+                },
+                tooltip: 'تتبع الطلبات',
+              ),
+            ],
+          ),
           body: CustomScrollView(
             controller: _scrollController,
             slivers: [
-              // Modern App Bar
-              SliverAppBar(
-                expandedHeight: 120,
-                floating: false,
-                pinned: true,
-                backgroundColor: Colors.transparent,
-                leading: IconButton(
-                  icon: Icon(Icons.arrow_back_ios, color: teal100),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                actions: [
-                  IconButton(
-                    icon: Icon(Icons.receipt_long, color: teal100),
-                    onPressed: () {
-                      navigateTo(context, OrderTrackingScreen());
-                    },
-                    tooltip: 'تتبع الطلبات',
+              if (_isChildUser && _balance != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _balanceCard(),
                   ),
-                ],
-                flexibleSpace: FlexibleSpaceBar(
-                  title: Text(
-                    'المعرض',
-                    style: TextStyle(
-                      color: teal100,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 24,
-                    ),
-                  ),
-                  centerTitle: true,
                 ),
-              ),
 
               // Search Bar
               SliverToBoxAdapter(
@@ -299,9 +297,9 @@ class _StoreScreenState extends State<StoreScreen> {
                   padding: const EdgeInsets.all(16.0),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: teal700.withValues(alpha: 0.3),
+                      color: Stitch.card,
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: teal300.withValues(alpha: 0.3)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                     ),
                     child: TextField(
                       controller: _searchController,
@@ -309,11 +307,11 @@ class _StoreScreenState extends State<StoreScreen> {
                       decoration: InputDecoration(
                         hintText: 'ابحث عن منتج...',
                         hintStyle: TextStyle(color: Colors.white60),
-                        prefixIcon: Icon(Icons.search, color: teal100),
+                        prefixIcon: Icon(Icons.search, color: Colors.white),
                         suffixIcon: _searchQuery.isEmpty
                             ? null
                             : IconButton(
-                                icon: Icon(Icons.close, color: teal100),
+                                icon: Icon(Icons.close, color: Colors.white),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() {
@@ -364,20 +362,18 @@ class _StoreScreenState extends State<StoreScreen> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: isSelected
-                                ? teal100
-                                : teal700.withValues(alpha: 0.3),
+                            color: isSelected ? Stitch.gold : Stitch.card,
                             borderRadius: BorderRadius.circular(25),
                             border: Border.all(
                               color: isSelected
-                                  ? teal100
-                                  : teal300.withValues(alpha: 0.3),
+                                  ? Stitch.gold
+                                  : Colors.white.withValues(alpha: 0.08),
                               width: 1.5,
                             ),
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: teal100.withValues(alpha: 0.3),
+                                      color: Stitch.gold.withValues(alpha: 0.3),
                                       blurRadius: 8,
                                       offset: Offset(0, 4),
                                     ),
@@ -388,7 +384,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             child: Text(
                               category,
                               style: TextStyle(
-                                color: isSelected ? teal900 : teal100,
+                                color: isSelected ? Stitch.ground : Stitch.ink,
                                 fontWeight: isSelected
                                     ? FontWeight.bold
                                     : FontWeight.normal,
@@ -433,7 +429,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               child: Text(
                                 'حد الشراء الشهري: $_monthlyPurchasedItems/$_childMonthlyPurchaseLimit - المتبقي: $remaining',
                                 style: TextStyle(
-                                  color: teal100,
+                                  color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -442,7 +438,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             if (cart.totalQuantity > 0)
                               Text(
                                 'في السلة: ${cart.totalQuantity}',
-                                style: TextStyle(color: teal300, fontSize: 12),
+                                style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                               ),
                           ],
                         ),
@@ -481,6 +477,13 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
 
               _buildProductsSliver(isStoreOpen),
+              if (_isChildUser)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    child: _earnMoreTip(),
+                  ),
+                ),
             ],
           ),
           floatingActionButton: _buildModernCartButton(isStoreOpen),
@@ -516,17 +519,20 @@ class _StoreScreenState extends State<StoreScreen> {
             children: [
               Icon(Icons.error_outline, size: 80, color: red500),
               const SizedBox(height: 16),
-              Text('حدث خطأ في تحميل المنتجات',
-                  style: TextStyle(color: teal100, fontSize: 18)),
+              Text(
+                'حدث خطأ في تحميل المنتجات',
+                style: TextStyle(color: Colors.white, fontSize: 18),
+              ),
               const SizedBox(height: 8),
-              Text(_productsError.toString(),
-                  style: TextStyle(color: teal300, fontSize: 12),
-                  textAlign: TextAlign.center),
+              Text(
+                _productsError.toString(),
+                style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: _loadFirstPage,
-                child: Text('إعادة المحاولة',
-                    style: TextStyle(color: teal100)),
+                child: Text('إعادة المحاولة', style: TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -551,34 +557,39 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.shopping_bag_outlined,
-                    size: 80, color: teal300.withValues(alpha: 0.5)),
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 80,
+                  color: Stitch.inkMuted.withValues(alpha: 0.5),
+                ),
                 const SizedBox(height: 16),
                 Text(
                   _searchQuery.isNotEmpty ? 'لا توجد نتائج' : 'لا توجد منتجات',
-                  style: TextStyle(color: teal100, fontSize: 18),
+                  style: TextStyle(color: Colors.white, fontSize: 18),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _searchQuery.isNotEmpty
                       ? (_hasMore
-                          ? 'لا نتائج ضمن المنتجات المحمّلة — حمّل المزيد للبحث في الباقي.'
-                          : 'لا توجد نتائج مطابقة لبحثك')
+                            ? 'لا نتائج ضمن المنتجات المحمّلة — حمّل المزيد للبحث في الباقي.'
+                            : 'لا توجد نتائج مطابقة لبحثك')
                       : (_selectedCategory == 'الكل'
-                          ? 'لم يتم إضافة أي منتجات بعد'
-                          : 'لا توجد منتجات في هذه الفئة'),
-                  style: TextStyle(color: teal300, fontSize: 14),
+                            ? 'لم يتم إضافة أي منتجات بعد'
+                            : 'لا توجد منتجات في هذه الفئة'),
+                  style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
                 if (_searchQuery.isNotEmpty && _hasMore) ...[
                   const SizedBox(height: 12),
                   _isLoadingPage
-                      ? CircularProgressIndicator(color: teal100)
+                      ? CircularProgressIndicator(color: Colors.white)
                       : TextButton.icon(
                           onPressed: _loadNextPage,
-                          icon: Icon(Icons.expand_more, color: teal100),
-                          label: Text('عرض المزيد',
-                              style: TextStyle(color: teal100)),
+                          icon: Icon(Icons.expand_more, color: Colors.white),
+                          label: Text(
+                            'عرض المزيد',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                 ],
               ],
@@ -612,12 +623,14 @@ class _StoreScreenState extends State<StoreScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               child: Center(
                 child: _isLoadingPage
-                    ? CircularProgressIndicator(color: teal100)
+                    ? CircularProgressIndicator(color: Colors.white)
                     : TextButton.icon(
                         onPressed: _loadNextPage,
-                        icon: Icon(Icons.expand_more, color: teal100),
-                        label: Text('عرض المزيد',
-                            style: TextStyle(color: teal100)),
+                        icon: Icon(Icons.expand_more, color: Colors.white),
+                        label: Text(
+                          'عرض المزيد',
+                          style: TextStyle(color: Colors.white),
+                        ),
                       ),
               ),
             ),
@@ -635,9 +648,9 @@ class _StoreScreenState extends State<StoreScreen> {
           opacity: value,
           child: Container(
             decoration: BoxDecoration(
-              color: teal700.withValues(alpha: 0.3),
+              color: Stitch.card,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: teal300.withValues(alpha: 0.2)),
+              border: Border.all(color: Stitch.inkMuted.withValues(alpha: 0.2)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -658,7 +671,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           width: 60,
                           height: 60,
                           decoration: BoxDecoration(
-                            color: teal300.withValues(alpha: 0.3),
+                            color: Colors.white.withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -680,7 +693,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             width: double.infinity,
                             height: 16,
                             decoration: BoxDecoration(
-                              color: teal300.withValues(alpha: 0.3),
+                              color: Colors.white.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
@@ -691,7 +704,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             width: 80,
                             height: 14,
                             decoration: BoxDecoration(
-                              color: teal300.withValues(alpha: 0.3),
+                              color: Colors.white.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
@@ -702,7 +715,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             width: 60,
                             height: 20,
                             decoration: BoxDecoration(
-                              color: teal100.withValues(alpha: 0.3),
+                              color: Colors.white.withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
@@ -736,6 +749,175 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Widget _buildProductCard(ProductModel product, bool isStoreOpen) {
+    if (!_isChildUser || _balance == null) {
+      return _buildProductCardBody(product, isStoreOpen);
+    }
+    return StreamBuilder<int>(
+      stream: _balance,
+      builder: (context, snap) {
+        final have = snap.data;
+        final price = _getDiscountedPrice(product).ceil();
+        final missing = have == null ? 0 : price - have;
+        if (missing <= 0) return _buildProductCardBody(product, isStoreOpen);
+        return Stack(
+          children: [
+            Opacity(
+              opacity: 0.55,
+              child: _buildProductCardBody(product, isStoreOpen),
+            ),
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 8,
+              child: Container(
+                key: Key('store-locked-${product.id}'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xE600222A),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.lock_rounded,
+                      size: 14,
+                      color: Stitch.gold,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'متبقي $missing كوبون',
+                      style: const TextStyle(
+                        color: Stitch.gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _balanceCard() => StreamBuilder<int>(
+    stream: _balance,
+    builder: (context, snap) => StitchCard(
+      key: const Key('store-balance'),
+      highlighted: true,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF1BE66), Stitch.goldDeep],
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.stars_rounded,
+              color: Stitch.ground,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'رصيد ثمار الخدمة',
+                  style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
+                ),
+                Text(
+                  '${snap.data ?? '…'} كوبون بركة',
+                  style: const TextStyle(
+                    color: Stitch.gold,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            key: const Key('store-history'),
+            style: TextButton.styleFrom(
+              foregroundColor: Stitch.ink,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+            ),
+            onPressed: _me == null
+                ? null
+                : () => navigateTo(
+                    context,
+                    PointsHistoryScreen(
+                      childId: _me!.id,
+                      childName: _me!.fullName,
+                      scope: FamilyScope.ofUser(_me!),
+                    ),
+                  ),
+            icon: const Icon(Icons.history_rounded, size: 18),
+            label: const Text('السجل'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _earnMoreTip() => StitchCard(
+    key: const Key('store-earn-tip'),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Stitch.teal.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.lightbulb_outline_rounded,
+            color: Stitch.aqua,
+          ),
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'كيف تحصل على كوبونات أكثر؟',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'احضر مدارس الأحد والقداس بانتظام، سمّع ألحانك لخادم الفصل، '
+                'وشارك في مسابقات الكتاب المقدس ونجم الميلاد.',
+                style: TextStyle(
+                  color: Stitch.inkMuted,
+                  fontSize: 13,
+                  height: 1.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildProductCardBody(ProductModel product, bool isStoreOpen) {
     final bool isOutOfStock = product.stock == 0;
 
     return GestureDetector(
@@ -753,12 +935,12 @@ class _StoreScreenState extends State<StoreScreen> {
             decoration: BoxDecoration(
               color: isOutOfStock
                   ? teal700.withValues(alpha: 0.15)
-                  : teal700.withValues(alpha: 0.3),
+                  : Stitch.card,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isOutOfStock
                     ? teal300.withValues(alpha: 0.15)
-                    : teal300.withValues(alpha: 0.3),
+                    : Colors.white.withValues(alpha: 0.12),
               ),
               boxShadow: isOutOfStock
                   ? []
@@ -812,7 +994,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                   child: Icon(
                                     Icons.broken_image,
                                     size: 60,
-                                    color: teal300.withValues(alpha: 0.5),
+                                    color: Stitch.inkMuted.withValues(alpha: 0.5),
                                   ),
                                 );
                               },
@@ -938,7 +1120,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               child: Text(
                                 product.title,
                                 style: TextStyle(
-                                  color: teal100,
+                                  color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -950,7 +1132,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               SizedBox(height: 3),
                               Text(
                                 product.category!,
-                                style: TextStyle(color: teal300, fontSize: 10),
+                                style: TextStyle(color: Stitch.inkMuted, fontSize: 10),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -970,7 +1152,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                         Text(
                                           '${product.price.toStringAsFixed(0)} كوبون',
                                           style: TextStyle(
-                                            color: teal300.withValues(
+                                            color: Stitch.inkMuted.withValues(
                                               alpha: 0.6,
                                             ),
                                             fontSize: 11,
@@ -1041,7 +1223,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                     padding: EdgeInsets.all(6),
                                     decoration: BoxDecoration(
                                       color: (isOutOfStock || !isStoreOpen)
-                                          ? teal300.withValues(alpha: 0.3)
+                                          ? Colors.white.withValues(alpha: 0.12)
                                           : teal100,
                                       shape: BoxShape.circle,
                                     ),
@@ -1080,7 +1262,7 @@ class _StoreScreenState extends State<StoreScreen> {
         decoration: BoxDecoration(
           color: teal700,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-          border: Border.all(color: teal300.withValues(alpha: 0.3), width: 2),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 2),
         ),
         child: Column(
           children: [
@@ -1090,7 +1272,7 @@ class _StoreScreenState extends State<StoreScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: teal300,
+                color: Stitch.inkMuted,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1132,7 +1314,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                     child: Icon(
                                       Icons.broken_image,
                                       size: 60,
-                                      color: teal300.withValues(alpha: 0.5),
+                                      color: Stitch.inkMuted.withValues(alpha: 0.5),
                                     ),
                                   );
                                 },
@@ -1141,7 +1323,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                 child: Icon(
                                   Icons.image_not_supported,
                                   size: 60,
-                                  color: teal300.withValues(alpha: 0.5),
+                                  color: Stitch.inkMuted.withValues(alpha: 0.5),
                                 ),
                               ),
                       ),
@@ -1151,7 +1333,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     Text(
                       product.title,
                       style: TextStyle(
-                        color: teal100,
+                        color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1170,7 +1352,7 @@ class _StoreScreenState extends State<StoreScreen> {
                         ),
                         child: Text(
                           product.category!,
-                          style: TextStyle(color: teal100, fontSize: 12),
+                          style: TextStyle(color: Colors.white, fontSize: 12),
                         ),
                       ),
                     SizedBox(height: 16),
@@ -1224,13 +1406,13 @@ class _StoreScreenState extends State<StoreScreen> {
                       children: [
                         Icon(
                           Icons.inventory_2_outlined,
-                          color: teal100,
+                          color: Colors.white,
                           size: 20,
                         ),
                         SizedBox(width: 8),
                         Text(
                           'متوفر: ${product.stock} قطعة',
-                          style: TextStyle(color: teal100, fontSize: 14),
+                          style: TextStyle(color: Colors.white, fontSize: 14),
                         ),
                       ],
                     ),
@@ -1247,7 +1429,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             children: [
                               Text(
                                 'السعر',
-                                style: TextStyle(color: teal300, fontSize: 14),
+                                style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
                               ),
                               SizedBox(height: 4),
                               if (_hasDiscount(product)) ...[
@@ -1257,7 +1439,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                   child: Text(
                                     '${product.price.toStringAsFixed(0)} كوبون',
                                     style: TextStyle(
-                                      color: teal300.withValues(alpha: 0.6),
+                                      color: Stitch.inkMuted.withValues(alpha: 0.6),
                                       fontSize: 16,
                                       decoration: TextDecoration.lineThrough,
                                       decorationColor: teal300.withValues(
@@ -1374,7 +1556,7 @@ class _StoreScreenState extends State<StoreScreen> {
             borderRadius: BorderRadius.circular(30),
             boxShadow: [
               BoxShadow(
-                color: teal100.withValues(alpha: 0.4),
+                color: Colors.white.withValues(alpha: 0.4),
                 blurRadius: 20,
                 offset: Offset(0, 8),
                 spreadRadius: 2,
@@ -1421,7 +1603,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               decoration: BoxDecoration(
                                 color: red500,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: teal100, width: 2),
+                                border: Border.all(color: Colors.white, width: 2),
                               ),
                               constraints: BoxConstraints(
                                 minWidth: 20,

@@ -1,3 +1,4 @@
+import 'package:church/core/services/event_notifier.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -36,8 +37,13 @@ class MessagesRepository {
         final senderClass = senderData['userClass']?.toString() ?? '';
         final receiverClass = receiverData['userClass']?.toString() ?? '';
 
+        final served = (receiverData['servedClasses'] is List)
+            ? (receiverData['servedClasses'] as List).whereType<String>()
+            : const <String>[];
         final canMessage = receiverType == UserType.priest ||
-            (receiverType == UserType.servant && receiverClass == senderClass);
+            (receiverType == UserType.servant &&
+                senderClass.isNotEmpty &&
+                (receiverClass == senderClass || served.contains(senderClass)));
 
         if (!canMessage) {
           throw Exception('Permission denied: Child users can only message priests or same-class servants');
@@ -52,6 +58,7 @@ class MessagesRepository {
       'conversationId': conversationId,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    EventNotifier.instance.fire(NotifyEvent.messageSent, 'messages/${docRef.id}');
     return docRef.id;
   }
 

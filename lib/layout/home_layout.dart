@@ -4,9 +4,8 @@ import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Club/club_screen.dart';
-import 'package:circle_nav_bar/circle_nav_bar.dart';
+import 'stitch_bottom_nav.dart';
 import 'package:flutter/material.dart';
-import '../core/styles/colors.dart';
 import '../modules/Chat/conversations_list_screen.dart';
 import '../modules/Home/home_screen.dart';
 import '../modules/Notifications/notifications_screen.dart';
@@ -14,6 +13,7 @@ import '../modules/Profile/profile_screen.dart';
 import '../modules/Attendance/attendance_screen.dart';
 import 'package:church/core/repositories/messages_repository.dart';
 import 'package:church/core/services/app_settings_service.dart';
+import 'package:church/core/services/coupon_notification_router.dart';
 import 'dart:async';
 
 class HomeLayout extends StatefulWidget {
@@ -51,73 +51,6 @@ class _HomeLayoutState extends State<HomeLayout>
 
   // We build icons dynamically in build() using the unread count stream.
 
-  Widget _iconWithBadge(Widget icon, int unreadCount, {bool active = false}) {
-    if (unreadCount <= 0) return icon;
-    final badgeText = unreadCount > 99 ? '99+' : unreadCount.toString();
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        icon,
-        Positioned(
-          right: -8,
-          top: -8,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.8, end: 1.0),
-            duration: const Duration(milliseconds: 800),
-            curve: Curves.easeInOut,
-            builder: (context, scale, child) {
-              return Transform.scale(
-                scale: scale,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFF6B6B), Color(0xFFEE5A6F)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF6B6B).withValues(alpha: 0.5),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  constraints: const BoxConstraints(
-                      minWidth: 22, minHeight: 18),
-                  child: Center(
-                    child: Text(
-                      badgeText,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.5,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black26,
-                            offset: Offset(0, 1),
-                            blurRadius: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
   late Future<UserModel> _currentUserFuture;
 
   final AppSettingsService _appSettings = AppSettingsService();
@@ -128,6 +61,12 @@ class _HomeLayoutState extends State<HomeLayout>
   void initState() {
     super.initState();
     pageController = PageController(initialPage: _tabIndex);
+    // Cold-start coupon notification tap: open the history once home is up.
+    if (CouponNotificationRouter.hasPending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        CouponNotificationRouter(navigatorKey: appNavigatorKey).openPending();
+      });
+    }
     _currentUserFuture = UsersRepository().getUserById(widget.userId);
     _clubSub = _appSettings.clubEnabledStream().listen((enabled) {
       if (!mounted) return;
@@ -158,96 +97,55 @@ class _HomeLayoutState extends State<HomeLayout>
     // Club tab shows only for boys AND only while an admin keeps it open.
     final bool showClub = widget.gender == Gender.male && _clubEnabled;
 
-    // Icon builders that depend on current unread count
-    List<Widget> buildActiveIcons(int unreadCount) =>
-        [
-          _iconWithBadge(
-            Center(
-              child: Icon(
-                Icons.chat_outlined,
-                color: Colors.white,
-                size: 28,
-                shadows: [
-                  Shadow(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    offset: const Offset(0, 2),
-                    blurRadius: 4,
-                  ),
-                ],
-              ),
-            ),
-            unreadCount,
-            active: true,
-          ),
-          const Icon(Icons.person_pin, color: Colors.white),
-          const Icon(Icons.home, color: Colors.white),
-          const Icon(Icons.list, color: Colors.white),
-          const Icon(Icons.notifications, color: Colors.white),
-          if (showClub) ...[
-            const Icon(Icons.sports_esports, color: Colors.white),
-          ]
-        ];
-
-    List<Widget> buildInactiveIcons(int unreadCount) =>
-        [
-          _iconWithBadge(
-            Center(
-              child: Icon(
-                Icons.chat_outlined,
-                color: teal900,
-                size: 26,
-              ),
-            ),
-            unreadCount,
-            active: false,
-          ),
-          const Icon(Icons.person_pin, color: teal900),
-          const Icon(Icons.home, color: teal900),
-          const Icon(Icons.list, color: teal900),
-          const Icon(Icons.notifications, color: teal900),
-          if (showClub) ...[
-            const Icon(Icons.sports_esports, color: teal900),
-          ]
-        ];
-
     return ThemedScaffold(
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: StreamBuilder<int>(
-            stream: unreadStream,
-            initialData: 0,
-            builder: (context, snapshot) {
-              final unread = snapshot.data ?? 0;
-              return CircleNavBar(
-                height: MediaQuery
-                    .of(context)
-                    .size
-                    .height * 0.06,
-                circleWidth: MediaQuery
-                    .of(context)
-                    .size
-                    .height * 0.06,
-                shadowColor: Colors.black54,
-                circleColor: teal500,
-                activeIndex: tabIndex < (showClub ? 6 : 5) ? tabIndex : 2,
-                activeIcons: buildActiveIcons(unread),
-                inactiveIcons: buildInactiveIcons(unread),
-                onTap: (index) {
-                  tabIndex = index;
-                  pageController.jumpToPage(tabIndex);
-                },
-                color: teal100,
-                cornerRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(5),
-                  topRight: Radius.circular(5),
-                ),
-                elevation: 10,
-              );
+      bottomNavigationBar: StreamBuilder<int>(
+        stream: unreadStream,
+        initialData: 0,
+        builder: (context, snapshot) {
+          final unread = snapshot.data ?? 0;
+          final items = [
+            StitchNavItem(
+              Icons.chat_bubble_outline_rounded,
+              Icons.chat_bubble_rounded,
+              'محادثاتي',
+              badge: unread,
+            ),
+            const StitchNavItem(
+              Icons.person_outline_rounded,
+              Icons.person_rounded,
+              'حسابي',
+            ),
+            const StitchNavItem(
+              Icons.home_outlined,
+              Icons.home_rounded,
+              'الرئيسية',
+            ),
+            const StitchNavItem(
+              Icons.event_note_outlined,
+              Icons.event_note_rounded,
+              'الأنشطة',
+            ),
+            const StitchNavItem(
+              Icons.notifications_none_rounded,
+              Icons.notifications_rounded,
+              'الإشعارات',
+            ),
+            if (showClub)
+              const StitchNavItem(
+                Icons.sports_esports_outlined,
+                Icons.sports_esports_rounded,
+                'النادي',
+              ),
+          ];
+          return StitchBottomNav(
+            items: items,
+            current: tabIndex < items.length ? tabIndex : 2,
+            onTap: (index) {
+              tabIndex = index;
+              pageController.jumpToPage(tabIndex);
             },
-          ),
-        ),
+          );
+        },
       ),
       body: PageView(
         controller: pageController,

@@ -1,6 +1,6 @@
 import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/services/coupon_points_service.dart';
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -22,9 +22,10 @@ class PointsHistoryScreen extends StatelessWidget {
     required this.childId,
     required this.childName,
     required this.scope,
-  });
+    CouponPointsService? pointsService,
+  }) : _pointsService = pointsService ?? CouponPointsService();
 
-  final CouponPointsService _pointsService = CouponPointsService();
+  final CouponPointsService _pointsService;
 
   bool _isAddition(String type) =>
       type == 'ADDITION' || type == 'MANUAL_ADDITION';
@@ -58,10 +59,13 @@ class PointsHistoryScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: AppBar(
         title: Text('سجل نقاط $childName'),
         centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _pointsService.watchUserTransactions(childId, scope: scope),
@@ -112,13 +116,13 @@ class PointsHistoryScreen extends StatelessWidget {
                   Icon(
                     Icons.receipt_long_outlined,
                     size: 64,
-                    color: colorScheme.onSurface.withValues(alpha: 0.3),
+                    color: Colors.white.withValues(alpha: 0.4),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'لا يوجد سجل نقاط بعد',
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: Colors.white.withValues(alpha: 0.75),
                     ),
                   ),
                 ],
@@ -241,9 +245,10 @@ class PointsHistoryScreen extends StatelessWidget {
                                   children: [
                                     Text(
                                       _reasonLabel(tx),
-                                      style: TextStyle(
-                                        color: teal900,
-                                        fontSize: 14,
+                                      key: const Key('points-reason'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -257,8 +262,8 @@ class PointsHistoryScreen extends StatelessWidget {
                                           : '—',
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                            color: colorScheme.onSurface
-                                                .withValues(alpha: 0.5),
+                                            color: Colors.white
+                                                .withValues(alpha: 0.65),
                                           ),
                                     ),
                                   ],

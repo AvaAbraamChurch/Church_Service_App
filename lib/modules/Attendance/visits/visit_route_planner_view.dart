@@ -2,10 +2,11 @@ import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/services/routing/road_route_service.dart';
 import 'package:church/core/services/routing/route_planner.dart';
 import 'package:church/core/services/routing/visit_route_config.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/modules/Attendance/visits/location_picker_view.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -202,15 +203,16 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: const Text('خطة الافتقاد'),
-        centerTitle: true,
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'خطة الافتقاد',
+        subtitle: 'رتّب زيارات البيوت في أقصر طريق',
+        icon: Icons.route_rounded,
         actions: [
           if (_planned)
             IconButton(
               tooltip: 'تعديل الاختيار',
-              icon: const Icon(Icons.edit_location_alt),
+              icon: const Icon(Icons.edit_location_alt, color: Colors.white),
               onPressed: () => setState(() => _planned = false),
             ),
         ],
@@ -225,11 +227,17 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
     return FloatingActionButton.extended(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       onPressed: count == 0 ? null : _plan,
-      backgroundColor: count == 0 ? Colors.grey : AppColors.primary,
-      icon: const Icon(Icons.route, color: Colors.white),
+      backgroundColor: count == 0 ? Colors.white24 : Stitch.gold,
+      icon: Icon(
+        Icons.route,
+        color: count == 0 ? Colors.white70 : Stitch.ground,
+      ),
       label: Text(
         'خطط المسار ($count)',
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(
+          color: count == 0 ? Colors.white70 : Stitch.ground,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -248,12 +256,12 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.church, color: AppColors.primary),
+                  const Icon(Icons.church, color: Stitch.aqua),
                   const SizedBox(width: 8),
                   Text(
                     'نقطة البداية: ${VisitRouteConfig.startPointName}',
                     style: const TextStyle(
-                      color: AppColors.textOnLight,
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -263,7 +271,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
               const Text(
                 'يمكنك تغيير نقطة البداية بالضغط على الخريطة بعد التخطيط.',
                 style: TextStyle(
-                  color: AppColors.textOnLightMuted,
+                  color: Stitch.inkMuted,
                   fontSize: 12,
                 ),
               ),
@@ -271,10 +279,10 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'العودة إلى نقطة البداية في النهاية',
-                  style: TextStyle(color: AppColors.textOnLight, fontSize: 14),
+                  style: TextStyle(color: Colors.white, fontSize: 14),
                 ),
                 value: _returnToStart,
-                activeColor: AppColors.primary,
+                activeColor: Stitch.gold,
                 onChanged: (v) => setState(() => _returnToStart = v),
               ),
             ],
@@ -321,28 +329,28 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
   Widget _selectableTile(UserModel child) {
     final selected = _selectedIds.contains(child.id);
     return Card(
-      color: Colors.white,
+      color: Stitch.card,
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: CheckboxListTile(
         value: selected,
-        activeColor: AppColors.primary,
+        activeColor: Stitch.gold,
         title: Text(
           child.fullName,
           style: const TextStyle(
-            color: AppColors.textOnLight,
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         subtitle: Text(
           child.address?.isNotEmpty == true ? child.address! : 'موقع محدد ✓',
           style: const TextStyle(
-            color: AppColors.textOnLightMuted,
+            color: Stitch.inkMuted,
             fontSize: 12,
           ),
         ),
         secondary: IconButton(
           tooltip: 'تعديل الموقع',
-          icon: const Icon(Icons.edit_location_alt, color: AppColors.primary),
+          icon: const Icon(Icons.edit_location_alt, color: Stitch.aqua),
           onPressed: () => _pinHome(child),
         ),
         onChanged: (v) => setState(() {
@@ -358,26 +366,26 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
 
   Widget _needsLocationTile(UserModel child) {
     return Card(
-      color: Colors.white,
+      color: Stitch.card,
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: const Icon(Icons.location_off, color: AppColors.warning),
+        leading: const Icon(Icons.location_off, color: Color(0xFFFFB74D)),
         title: Text(
           child.fullName,
           style: const TextStyle(
-            color: AppColors.textOnLight,
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
         subtitle: const Text(
           'لم يتم تحديد موقع المنزل بعد',
-          style: TextStyle(color: AppColors.textOnLightMuted, fontSize: 12),
+          style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
         ),
         trailing: TextButton.icon(
-          icon: const Icon(Icons.add_location_alt, color: AppColors.primary),
+          icon: const Icon(Icons.add_location_alt, color: Stitch.aqua),
           label: const Text(
             'تحديد',
-            style: TextStyle(color: AppColors.primary),
+            style: TextStyle(color: Stitch.aqua),
           ),
           onPressed: () => _pinHome(child),
         ),
@@ -394,7 +402,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
       children: [
         Expanded(child: _buildMap()),
         Container(
-          color: Colors.white,
+          color: Stitch.card,
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -410,7 +418,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
                     child: Text(
                       res.isOptimal ? 'أفضل ترتيب (مثالي)' : 'ترتيب تقريبي',
                       style: const TextStyle(
-                        color: AppColors.textOnLight,
+                        color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -424,7 +432,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                     'اضغط على الخريطة لتحديد نقطة البداية الجديدة',
-                    style: TextStyle(color: AppColors.info, fontSize: 12),
+                    style: TextStyle(color: Color(0xFF81D4FA), fontSize: 12),
                   ),
                 ),
             ],
@@ -433,7 +441,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
         SizedBox(
           height: 150,
           child: Container(
-            color: Colors.white,
+            color: Stitch.card,
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               itemCount: _orderedHomes.length,
@@ -452,7 +460,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
         '${formatDistanceArabic(_road!.distanceMeters)} · '
         '${formatDurationArabic(_road!.durationSeconds)}',
         style: const TextStyle(
-          color: AppColors.textOnLight,
+          color: Colors.white,
           fontWeight: FontWeight.w600,
         ),
       );
@@ -460,7 +468,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
     return Text(
       'المسافة: ${formatDistanceArabic(res.distanceMeters)}',
       style: const TextStyle(
-        color: AppColors.textOnLight,
+        color: Colors.white,
         fontWeight: FontWeight.w600,
       ),
     );
@@ -480,7 +488,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
             SizedBox(width: 8),
             Text(
               'جارٍ حساب مسار المشي...',
-              style: TextStyle(color: AppColors.info, fontSize: 12),
+              style: TextStyle(color: Color(0xFF81D4FA), fontSize: 12),
             ),
           ],
         ),
@@ -491,11 +499,11 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
         padding: EdgeInsets.only(top: 6),
         child: Row(
           children: [
-            Icon(Icons.alt_route, size: 14, color: AppColors.success),
+            Icon(Icons.alt_route, size: 14, color: Color(0xFF81C784)),
             SizedBox(width: 6),
             Text(
               'مسار المشي عبر الطرق الفعلية',
-              style: TextStyle(color: AppColors.success, fontSize: 12),
+              style: TextStyle(color: Color(0xFF81C784), fontSize: 12),
             ),
           ],
         ),
@@ -506,19 +514,19 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
         padding: const EdgeInsets.only(top: 6),
         child: Row(
           children: [
-            const Icon(Icons.wifi_off, size: 14, color: AppColors.warning),
+            const Icon(Icons.wifi_off, size: 14, color: Color(0xFFFFB74D)),
             const SizedBox(width: 6),
             const Expanded(
               child: Text(
                 'تعذّر حساب مسار المشي — يظهر خط مستقيم',
-                style: TextStyle(color: AppColors.warning, fontSize: 12),
+                style: TextStyle(color: Color(0xFFFFB74D), fontSize: 12),
               ),
             ),
             TextButton(
               onPressed: _fetchRoad,
               child: const Text(
                 'إعادة المحاولة',
-                style: TextStyle(color: AppColors.primary, fontSize: 12),
+                style: TextStyle(color: Stitch.aqua, fontSize: 12),
               ),
             ),
           ],
@@ -544,7 +552,7 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
       dense: true,
       leading: CircleAvatar(
         radius: 14,
-        backgroundColor: AppColors.primary,
+        backgroundColor: Stitch.gold,
         child: Text(
           '${i + 1}',
           style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -552,11 +560,11 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
       ),
       title: Text(
         home.fullName,
-        style: const TextStyle(color: AppColors.textOnLight, fontSize: 14),
+        style: const TextStyle(color: Colors.white, fontSize: 14),
       ),
       trailing: Text(
         formatDistanceArabic(leg),
-        style: const TextStyle(color: AppColors.textOnLightMuted, fontSize: 12),
+        style: const TextStyle(color: Stitch.inkMuted, fontSize: 12),
       ),
     );
   }
@@ -639,16 +647,16 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
 
   Widget _buildResultActions() {
     return Container(
-      color: Colors.white,
+      color: Stitch.card,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Row(
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.my_location, color: AppColors.primary),
+              icon: const Icon(Icons.my_location, color: Stitch.aqua),
               label: const Text(
                 'تغيير البداية',
-                style: TextStyle(color: AppColors.primary),
+                style: TextStyle(color: Stitch.aqua),
               ),
               onPressed: () => setState(() => _movingStart = true),
             ),
@@ -657,13 +665,11 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
           Expanded(
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: readableFilled(AppColors.primary),
+                foregroundColor: onColorFor(readableFilled(AppColors.primary)),
               ),
-              icon: const Icon(Icons.navigation, color: Colors.white),
-              label: const Text(
-                'فتح في الخرائط',
-                style: TextStyle(color: Colors.white),
-              ),
+              icon: const Icon(Icons.navigation),
+              label: const Text('فتح في الخرائط'),
               onPressed: _openInMaps,
             ),
           ),
@@ -676,9 +682,9 @@ class _VisitRoutePlannerViewState extends State<VisitRoutePlannerView> {
     margin: const EdgeInsets.all(12),
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: Stitch.card,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: teal300),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
     ),
     child: child,
   );

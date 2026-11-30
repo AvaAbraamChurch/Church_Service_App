@@ -1,14 +1,15 @@
 import 'package:church/core/blocs/admin_user/admin_user_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/blocs/admin_user/admin_user_states.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/models/Classes/classes_model.dart';
 import 'package:church/core/repositories/classes_repository.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:church/core/utils/service_enum.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -41,6 +42,10 @@ class _EditUserScreenState extends State<EditUserScreen> {
   late bool _storeAdmin;
   late Set<String> _storeAdminClasses;
   late Set<String> _curriculumClasses;
+  late Set<String> _servedClasses;
+
+  /// The user's real class (not the one a multi-class servant is viewing).
+  String get _homeClass => widget.user.homeClass ?? widget.user.userClass;
   Model? _selectedClass;
   DateTime? _birthday;
 
@@ -63,6 +68,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
     _storeAdmin = widget.user.storeAdmin;
     _storeAdminClasses = widget.user.storeAdminClasses.toSet();
     _curriculumClasses = widget.user.curriculumClasses.toSet();
+    _servedClasses = widget.user.servedClasses.toSet();
     _birthday = widget.user.birthday;
     // _selectedClass will be set when classes are loaded from stream
   }
@@ -77,6 +83,17 @@ class _EditUserScreenState extends State<EditUserScreen> {
     _couponPointsController.dispose();
     _clubCoinsController.dispose();
     super.dispose();
+  }
+
+  /// The extra classes to store, or null when nothing changed.
+  List<String>? _servedClassesToSave() {
+    final home = _selectedClass?.name ?? _homeClass;
+    final next = _selectedUserType.code == UserType.servant.code
+        ? (_servedClasses..remove(home)).toList()
+        : <String>[];
+    final before = widget.user.servedClasses.toSet();
+    final same = before.length == next.length && before.containsAll(next);
+    return same ? null : next;
   }
 
   @override
@@ -95,82 +112,12 @@ class _EditUserScreenState extends State<EditUserScreen> {
           );
         }
       },
-      child: ThemedScaffold(
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(120),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [teal700, teal500, teal300],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: teal700.withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.edit_rounded,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'تعديل المستخدم',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'تحديث بيانات المستخدم',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 13,
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 48),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+      child: StitchScaffold(
+        appBar: StitchPageHeader(
+        title: 'تعديل المستخدم',
+        subtitle: 'تحديث بيانات المستخدم',
+        icon: Icons.edit_rounded,
+      ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Form(
@@ -410,7 +357,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: teal700.withValues(alpha: 0.3),
+                        color: Stitch.aqua.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Colors.white70),
                       ),
@@ -468,9 +415,9 @@ class _EditUserScreenState extends State<EditUserScreen> {
                   final classes = snapshot.data ?? [];
 
                   // Try to match the current user's class with the loaded classes
-                  if (_selectedClass == null && classes.isNotEmpty && widget.user.userClass.isNotEmpty) {
+                  if (_selectedClass == null && classes.isNotEmpty && _homeClass.isNotEmpty) {
                     _selectedClass = classes.firstWhere(
-                      (c) => c.name == widget.user.userClass,
+                      (c) => c.name == _homeClass,
                       orElse: () => classes.first,
                     );
                   }
@@ -845,6 +792,73 @@ class _EditUserScreenState extends State<EditUserScreen> {
                   ),
                 ),
               ],
+              if (_selectedUserType.code == UserType.servant.code) ...[
+                const SizedBox(height: 12),
+                Container(
+                  key: const Key('served-classes-editor'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white70),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'أسر إضافية يخدمها',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'الخادم هيقدر يبدّل بين أسرته الأساسية والفصول دي (نفس النوع) من الصفحة الرئيسية',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                      StreamBuilder<List<Model>>(
+                        stream: _classesRepository.getAllClasses(),
+                        builder: (context, snapshot) {
+                          final home = _selectedClass?.name ?? _homeClass;
+                          final classes = (snapshot.data ?? const <Model>[])
+                              .where((c) => (c.name ?? '').isNotEmpty && c.name != home)
+                              .toList();
+                          if (classes.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'لا توجد فصول أخرى',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: classes.map((c) {
+                              final name = c.name!;
+                              return CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                activeColor: teal500,
+                                checkColor: Colors.white,
+                                value: _servedClasses.contains(name),
+                                title: Text(
+                                  name,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                onChanged: (checked) => setState(() {
+                                  checked == true
+                                      ? _servedClasses.add(name)
+                                      : _servedClasses.remove(name);
+                                }),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               const Text(
                 'معلومات إضافية',
@@ -940,8 +954,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
                       icon: const Icon(Icons.save_rounded),
                       label: const Text('حفظ التغييرات'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -956,8 +970,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
                       icon: const Icon(Icons.lock_reset_rounded),
                       label: const Text('إعادة تعيين كلمة المرور', style: TextStyle(fontSize: 14.0),),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: brown500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(brown500),
+                        foregroundColor: onColorFor(readableFilled(brown500)),
                         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -996,6 +1010,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
         'storeAdmin': _storeAdmin,
         'storeAdminClasses': _storeAdmin ? _storeAdminClasses.toList() : <String>[],
         'curriculumClasses': _curriculumClasses.toList(),
+        // Only sent when it changed: priests/admins alone may change it.
+        if (_servedClassesToSave() case final served?) 'servedClasses': served,
         if (_birthday != null) 'birthday': _birthday,
       };
 
@@ -1019,7 +1035,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text(
           'إعادة تعيين كلمة المرور',
-          style: TextStyle(color: teal900),
+          style: TextStyle(color: Colors.white),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1039,14 +1055,14 @@ class _EditUserScreenState extends State<EditUserScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.email_outlined, color: teal700, size: 20),
+                  Icon(Icons.email_outlined, color: Stitch.aqua, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'البريد الإلكتروني:\n${widget.user.email}',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: teal900,
+                        color: Colors.white,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1105,8 +1121,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
               await cubit.resetUserPassword(widget.user.id);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: brown500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(brown500),
+              foregroundColor: onColorFor(readableFilled(brown500)),
             ),
             child: const Text('إعادة تعيين'),
           ),
@@ -1174,14 +1190,14 @@ class _EditUserScreenState extends State<EditUserScreen> {
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 2,
-                            color: teal900,
+                            color: Colors.white,
                           ),
                           textAlign: TextAlign.center,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Icon(Icons.copy, color: teal700, size: 20),
+                    Icon(Icons.copy, color: Stitch.aqua, size: 20),
                   ],
                 ),
               ),
@@ -1191,7 +1207,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
               'اضغط على كلمة المرور لنسخها',
               style: TextStyle(
                 fontSize: 11,
-                color: teal700,
+                color: Stitch.aqua,
                 fontStyle: FontStyle.italic,
               ),
               textAlign: TextAlign.center,
@@ -1201,7 +1217,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
               'يرجى نسخ كلمة المرور وإرسالها للمستخدم. سيُطلب منه تغييرها عند تسجيل الدخول الأول.',
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey.shade700,
+                color: Stitch.ink,
               ),
             ),
           ],
@@ -1212,8 +1228,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
               Navigator.pop(dialogContext);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: teal500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(teal500),
+              foregroundColor: onColorFor(readableFilled(teal500)),
             ),
             child: const Text('حسناً'),
           ),

@@ -1,10 +1,11 @@
 import 'package:church/core/blocs/attendance/attendance_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/attendance/attendance_request_model.dart';
 import 'package:church/core/repositories/attendance_defaults_repository.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -219,15 +220,15 @@ class _RequestsScreenState extends State<RequestsScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: Text('إلغاء', style: TextStyle(color: Colors.grey.shade600, fontFamily: 'Alexandria')),
+                  child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted, fontFamily: 'Alexandria')),
                 ),
                 ElevatedButton.icon(
                   onPressed: () => Navigator.pop(ctx, true),
                   icon: const Icon(Icons.send, size: 18),
                   label: const Text('إرسال الطلب', style: TextStyle(fontFamily: 'Alexandria', fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: teal500,
-                    foregroundColor: Colors.white,
+                    backgroundColor: readableFilled(teal500),
+                    foregroundColor: onColorFor(readableFilled(teal500)),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -322,82 +323,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
       stream = widget.cubit.streamPendingAttendanceRequestsForServant();
     }
 
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [teal700, teal500, teal300],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: teal500.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.receipt_long,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'طلبات الحضور',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                                fontFamily: 'Alexandria',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isChild ? 'طلباتي' : 'الطلبات المعلقة',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 14,
-                            fontFamily: 'Alexandria',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'طلبات الحضور',
+        subtitle: isChild ? 'طلباتي' : 'الطلبات المعلقة',
+        icon: Icons.receipt_long,
       ),
       floatingActionButton: isChild
           ? FloatingActionButton.extended(
@@ -423,7 +353,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     'جاري تحميل الطلبات...',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: Stitch.inkMuted,
                       fontFamily: 'Alexandria',
                     ),
                   ),
@@ -456,7 +386,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: teal900,
+                      color: Colors.white,
                       fontFamily: 'Alexandria',
                     ),
                   ),
@@ -465,7 +395,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     isChild ? 'لم تقم بإرسال أي طلبات بعد' : 'لا توجد طلبات معلقة حالياً',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: Stitch.inkMuted,
                       fontFamily: 'Alexandria',
                     ),
                   ),
@@ -531,7 +461,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                                   Text(
                                     r.childName,
                                     style: TextStyle(
-                                      color: teal900,
+                                      color: Colors.white,
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       fontFamily: 'Alexandria',
@@ -580,18 +510,18 @@ class _RequestsScreenState extends State<RequestsScreen> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
+                            color: Colors.white.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.calendar_today, size: 16, color: Colors.grey.shade600),
+                              Icon(Icons.calendar_today, size: 16, color: Stitch.inkMuted),
                               const SizedBox(width: 8),
                               Text(
                                 dateStr,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.grey.shade700,
+                                  color: Stitch.ink,
                                   fontFamily: 'Alexandria',
                                 ),
                               ),
@@ -632,7 +562,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                                   icon: const Icon(Icons.check_circle, size: 20),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.green,
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: onColorFor(Colors.green),
                                     padding: const EdgeInsets.symmetric(vertical: 14),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
@@ -671,8 +601,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
                                   },
                                   icon: const Icon(Icons.cancel, size: 20),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.red,
-                                    foregroundColor: Colors.white,
+                                    backgroundColor: readableFilled(Colors.red),
+                                    foregroundColor: onColorFor(readableFilled(Colors.red)),
                                     padding: const EdgeInsets.symmetric(vertical: 14),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
@@ -723,11 +653,13 @@ class _RequestsScreenState extends State<RequestsScreen> {
             ],
           ),
           content: TextField(
+            style: const TextStyle(color: Colors.white),
+            cursorColor: Stitch.gold,
             controller: controller,
             maxLines: 3,
             decoration: InputDecoration(
               hintText: 'اختياري - اكتب سبب الرفض',
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontFamily: 'Alexandria'),
+              hintStyle: TextStyle(color: Stitch.inkMuted, fontFamily: 'Alexandria'),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300),
@@ -741,13 +673,13 @@ class _RequestsScreenState extends State<RequestsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, null),
-              child: Text('إلغاء', style: TextStyle(color: Colors.grey.shade600, fontFamily: 'Alexandria')),
+              child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted, fontFamily: 'Alexandria')),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, controller.text.trim()),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(Colors.red),
+                foregroundColor: onColorFor(readableFilled(Colors.red)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text('تأكيد الرفض', style: TextStyle(fontFamily: 'Alexandria', fontWeight: FontWeight.bold)),

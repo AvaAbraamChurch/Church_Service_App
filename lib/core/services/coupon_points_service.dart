@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/utils/family_query.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
+import 'package:church/core/services/coupon_notifier.dart';
 
 /// Thrown when a manual coupon award would push a child over the weekly cap.
 class CouponWeeklyLimitException implements Exception {
@@ -28,19 +30,47 @@ class CouponWeeklyLimitException implements Exception {
       'CouponWeeklyLimitException(cap: $cap, given: $alreadyGiven, requested: $requested)';
 }
 
+/// Thrown when a deduction would take a child's balance below zero.
+class CouponInsufficientBalanceException implements Exception {
+  final int balance;
+
+  /// The signed delta that was requested (negative for a deduction).
+  final int requested;
+  const CouponInsufficientBalanceException({
+    required this.balance,
+    required this.requested,
+  });
+
+  @override
+  String toString() =>
+      'CouponInsufficientBalanceException(balance: $balance, requested: $requested)';
+}
+
+/// Thrown when the child's user document does not exist.
+class CouponChildNotFoundException implements Exception {
+  final String userId;
+  const CouponChildNotFoundException({required this.userId});
+
+  @override
+  String toString() => 'CouponChildNotFoundException(userId: $userId)';
+}
+
 /// Coupon Points Service for managing user points (with offline support)
 class CouponPointsService {
   final FirebaseFirestore _firestore;
   final LocalPointsRepository _localRepo;
   final Connectivity _connectivity;
+  final CouponNotifier _notifier;
 
   CouponPointsService({
     FirebaseFirestore? firestore,
     LocalPointsRepository? localRepo,
     Connectivity? connectivity,
+    CouponNotifier? notifier,
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
         _localRepo = localRepo ?? LocalPointsRepository(),
-        _connectivity = connectivity ?? Connectivity();
+        _connectivity = connectivity ?? Connectivity(),
+        _notifier = notifier ?? CouponNotifier();
 
   /// Points calculation rules
   /// 1 point = $1.00 (points are the transaction currency)
@@ -293,12 +323,20 @@ class CouponPointsService {
 
   /// Set points for a user (can be positive or negative adjustment)
   /// Used by servants/super servants to manually adjust points - with offline support
+  ///
+  /// [correction] marks a fix of a wrong earlier entry: it is logged as
+  /// `MANUAL_CORRECTION`, skips the weekly cap check, and is never counted by
+  /// [weeklyNetManualPoints] (which only sums MANUAL_ADDITION/DEDUCTION).
   Future<void> setPoints(
     String userId,
     int pointsToAdjust,
     String reason,
-    String adjustedBy,
-  ) async {
+    String adjustedBy, {
+    bool correction = false,
+  }) async {
+    final txType = correction
+        ? 'MANUAL_CORRECTION'
+        : (pointsToAdjust >= 0 ? 'MANUAL_ADDITION' : 'MANUAL_DEDUCTION');
     final isOnline = await _isOnline();
 
     if (!isOnline) {
@@ -306,43 +344,72 @@ class CouponPointsService {
       await _localRepo.savePendingTransaction(
         userId: userId,
         points: pointsToAdjust,
-        type: pointsToAdjust >= 0 ? 'MANUAL_ADDITION' : 'MANUAL_DEDUCTION',
+        type: txType,
         reason: reason,
         adjustedBy: adjustedBy,
       );
       return;
     }
 
-    // Enforce the weekly per-child cap on manual additions. Deductions never
-    // exceed it, so only positive awards are checked. If the cap query itself
-    // fails we proceed rather than block the servant.
-    if (pointsToAdjust > 0) {
-      try {
-        // One read of the child's user doc to learn the family to scope by.
-        final childDoc =
-            await _firestore.collection('users').doc(userId).get();
-        final childData = childDoc.data();
-        if (childData == null) {
-          throw StateError('child not found; cannot scope the weekly cap');
-        }
-        final alreadyGiven = await weeklyNetManualPoints(
-          userId,
-          scope: FamilyScope.fromUserData(childData),
-        );
-        if (alreadyGiven + pointsToAdjust > weeklyManualCouponCap) {
-          throw CouponWeeklyLimitException(
-            cap: weeklyManualCouponCap,
-            alreadyGiven: alreadyGiven,
-            requested: pointsToAdjust,
-          );
-        }
-      } on CouponWeeklyLimitException {
-        rethrow;
-      } catch (_) {
-        // Couldn't verify the cap; allow the award to proceed.
+    // Validate the rules against the child's current doc. Rule failures are
+    // reported to the caller (never queued: they would fail again at sync).
+    // If the read itself fails for another reason we skip the pre-check and
+    // let the transaction decide.
+    try {
+      final childDoc = await _firestore
+          .collection('users')
+          .doc(userId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 4));
+      final childData = childDoc.data();
+      if (!childDoc.exists || childData == null) {
+        throw CouponChildNotFoundException(userId: userId);
       }
+      final balance = (childData['couponPoints'] as num?)?.toInt() ?? 0;
+      if (balance + pointsToAdjust < 0) {
+        throw CouponInsufficientBalanceException(
+          balance: balance,
+          requested: pointsToAdjust,
+        );
+      }
+      // Deductions never exceed the weekly cap, so only awards are checked.
+      // If the cap query itself fails we proceed rather than block.
+      if (pointsToAdjust > 0 && !correction) {
+        try {
+          final alreadyGiven = await weeklyNetManualPoints(
+            userId,
+            scope: FamilyScope.fromUserData(childData),
+          );
+          if (alreadyGiven + pointsToAdjust > weeklyManualCouponCap) {
+            throw CouponWeeklyLimitException(
+              cap: weeklyManualCouponCap,
+              alreadyGiven: alreadyGiven,
+              requested: pointsToAdjust,
+            );
+          }
+        } on CouponWeeklyLimitException {
+          rethrow;
+        } on FirebaseException catch (e) {
+          if (e.code == 'permission-denied') rethrow;
+          // Couldn't verify the cap; allow the award to proceed.
+        } catch (_) {
+          // Couldn't verify the cap; allow the award to proceed.
+        }
+      }
+    } on CouponWeeklyLimitException {
+      rethrow;
+    } on CouponInsufficientBalanceException {
+      rethrow;
+    } on CouponChildNotFoundException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') rethrow;
+    } catch (_) {
+      // Couldn't read the child; the transaction below will decide.
     }
 
+    int? committedBalance;
+    String? committedTxId;
     try {
       // Firestore transactions require a live server round-trip (the offline
       // cache can't serve them), so bound it with a timeout — otherwise a
@@ -353,7 +420,7 @@ class CouponPointsService {
         final userDoc = await transaction.get(userRef);
 
         if (!userDoc.exists) {
-          throw Exception('User not found');
+          throw CouponChildNotFoundException(userId: userId);
         }
 
         final currentPoints = (userDoc.data() as Map<String, dynamic>)['couponPoints'] as int? ?? 0;
@@ -361,8 +428,12 @@ class CouponPointsService {
 
         // Prevent negative points
         if (newPoints < 0) {
-          throw Exception('Points cannot be negative');
+          throw CouponInsufficientBalanceException(
+            balance: currentPoints,
+            requested: pointsToAdjust,
+          );
         }
+        committedBalance = newPoints;
 
         transaction.update(userRef, {
           'couponPoints': newPoints,
@@ -371,12 +442,13 @@ class CouponPointsService {
 
         // Log the transaction
         final transactionRef = _firestore.collection('pointsTransactions').doc();
+        committedTxId = transactionRef.id;
         transaction.set(transactionRef, {
           'userId': userId,
           ...FamilyScope.fromUserData(userDoc.data() as Map<String, dynamic>)
               .stampFields,
           'points': pointsToAdjust,
-          'type': pointsToAdjust >= 0 ? 'MANUAL_ADDITION' : 'MANUAL_DEDUCTION',
+          'type': txType,
           'reason': reason,
           'adjustedBy': adjustedBy,
           'previousBalance': currentPoints,
@@ -384,20 +456,45 @@ class CouponPointsService {
           'createdAt': FieldValue.serverTimestamp(),
         });
       }).timeout(const Duration(seconds: 8));
+      // Fire-and-forget: a notification problem must never affect the write.
+      unawaited(_notifier.notify(
+        userId: userId,
+        delta: pointsToAdjust,
+        reason: reason,
+        newBalance: committedBalance!,
+        transactionId: committedTxId,
+      ).catchError((Object e) {
+        debugPrint('coupon notification failed: $e');
+      }));
+    } on CouponWeeklyLimitException {
+      rethrow;
+    } on CouponInsufficientBalanceException {
+      rethrow;
+    } on CouponChildNotFoundException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      // permission-denied will never succeed on sync, so surface it.
+      if (e.code == 'permission-denied') rethrow;
+      await _queueManual(userId, pointsToAdjust, reason, adjustedBy, txType);
     } catch (e) {
       // Online check passed but the write failed or timed out (e.g. Wi-Fi with
       // no real internet). Queue the change locally for later sync and do NOT
       // rethrow — so callers awarding points to many children in a loop never
       // freeze or break. The pending transaction is picked up by
       // PointsSyncService when real connectivity returns.
-      await _localRepo.savePendingTransaction(
-        userId: userId,
-        points: pointsToAdjust,
-        type: pointsToAdjust >= 0 ? 'MANUAL_ADDITION' : 'MANUAL_DEDUCTION',
-        reason: reason,
-        adjustedBy: adjustedBy,
-      );
+      await _queueManual(userId, pointsToAdjust, reason, adjustedBy, txType);
     }
+  }
+
+  Future<void> _queueManual(String userId, int points, String reason,
+      String adjustedBy, String type) async {
+    await _localRepo.savePendingTransaction(
+      userId: userId,
+      points: points,
+      type: type,
+      reason: reason,
+      adjustedBy: adjustedBy,
+    );
   }
 
   /// Bulk set points for multiple users
@@ -406,19 +503,23 @@ class CouponPointsService {
     List<String> userIds,
     int pointsToAdjust,
     String reason,
-    String adjustedBy,
-  ) async {
+    String adjustedBy, {
+    bool correction = false,
+  }) async {
     int successCount = 0;
     int failCount = 0;
     List<String> failedUserIds = [];
+    final failureReasons = <String, String>{};
 
     for (final userId in userIds) {
       try {
-        await setPoints(userId, pointsToAdjust, reason, adjustedBy);
+        await setPoints(userId, pointsToAdjust, reason, adjustedBy,
+            correction: correction);
         successCount++;
       } catch (e) {
         failCount++;
         failedUserIds.add(userId);
+        failureReasons[userId] = _failureReason(e);
       }
     }
 
@@ -426,8 +527,19 @@ class CouponPointsService {
       'successCount': successCount,
       'failCount': failCount,
       'failedUserIds': failedUserIds,
+      'failureReasons': failureReasons,
       'totalProcessed': userIds.length,
     };
+  }
+
+  static String _failureReason(Object e) {
+    if (e is CouponWeeklyLimitException) return 'weekly_limit';
+    if (e is CouponInsufficientBalanceException) return 'insufficient_balance';
+    if (e is CouponChildNotFoundException) return 'not_found';
+    if (e is FirebaseException && e.code == 'permission-denied') {
+      return 'permission_denied';
+    }
+    return 'error';
   }
 
   /// Get user's points transaction history (paginated)

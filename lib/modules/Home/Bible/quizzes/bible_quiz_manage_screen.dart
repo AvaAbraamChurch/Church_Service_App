@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
 
 import 'package:church/core/models/bible/bible_quiz_model.dart';
 import 'package:church/core/models/user/user_model.dart';
@@ -144,7 +145,11 @@ class _BibleQuizManageScreenState extends State<BibleQuizManageScreen> {
             ),
             FilledButton(
               style: danger
-                  ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
+                  ? FilledButton.styleFrom(
+                      backgroundColor: readableFilled(AppColors.danger),
+                      foregroundColor:
+                          onColorFor(readableFilled(AppColors.danger)),
+                    )
                   : null,
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(action),

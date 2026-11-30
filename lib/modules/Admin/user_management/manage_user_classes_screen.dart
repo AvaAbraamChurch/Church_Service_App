@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/models/class_mapping/class_mapping_model.dart';
 import 'package:church/core/utils/classes_mapping.dart';
 import 'package:church/core/services/family_restamp_service.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/styles/colors.dart';
 
 class ManageUserClassesScreen extends StatefulWidget {
@@ -164,8 +165,8 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                     }
                   : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(Colors.blue),
+                foregroundColor: onColorFor(readableFilled(Colors.blue)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text('تحديث'),
@@ -209,7 +210,7 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                         ),
                         Text(
                           'تحديث الصف',
-                          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                          style: TextStyle(fontSize: 14, color: Stitch.inkMuted),
                         ),
                       ],
                     ),
@@ -298,8 +299,8 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                         }
                       : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: teal500,
-                    foregroundColor: Colors.white,
+                    backgroundColor: readableFilled(teal500),
+                    foregroundColor: onColorFor(readableFilled(teal500)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: const Text('حفظ'),
@@ -398,117 +399,49 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(160),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [teal900, teal700, teal500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: teal900.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'إدارة صفوف المستخدمين',
+        subtitle: 'تعيين المستخدمين للصفوف الدراسية',
+        icon: Icons.school,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.update, color: Colors.white),
+            onPressed: _showBulkUpdateDialog,
+            tooltip: 'تحديث جماعي',
           ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Icon(
-                                    Icons.school,
-                                    color: Colors.white,
-                                    size: 24,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Text(
-                                  'إدارة صفوف المستخدمين',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 20,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'تعيين المستخدمين للصفوف الدراسية',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.update, color: Colors.white),
-                        onPressed: _showBulkUpdateDialog,
-                        tooltip: 'تحديث جماعي',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Search bar
-                  TextField(
-                    controller: _searchController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'بحث بالاسم أو البريد الإلكتروني...',
-                      hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-                      prefixIcon: const Icon(Icons.search, color: Colors.white),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, color: Colors.white),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.2),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        ],
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: TextField(
+          controller: _searchController,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'بحث بالاسم أو البريد الإلكتروني...',
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            prefixIcon: const Icon(Icons.search, color: Colors.white),
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear, color: Colors.white),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  )
+                : null,
+            filled: true,
+            fillColor: Colors.white.withValues(alpha: 0.06),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
+        ),
+          ),
           // Filter chips
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -579,11 +512,11 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.people_outline, size: 64, color: Colors.grey[400]),
+                              Icon(Icons.people_outline, size: 64, color: Stitch.inkMuted),
                               const SizedBox(height: 16),
                               Text(
                                 'لا يوجد مستخدمين',
-                                style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                                style: TextStyle(fontSize: 18, color: Stitch.inkMuted),
                               ),
                             ],
                           ),
@@ -616,10 +549,18 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
         onSelected: (selected) {
           setState(() => _filterClass = value);
         },
-        backgroundColor: Colors.grey[200],
-        selectedColor: teal500,
+        color: WidgetStatePropertyAll(
+          isSelected ? Stitch.gold : const Color(0xFF0B4F59),
+        ),
+        checkmarkColor: Stitch.ground,
+        side: BorderSide(
+          color: isSelected
+              ? Stitch.gold
+              : Colors.white.withValues(alpha: 0.15),
+        ),
         labelStyle: TextStyle(
-          color: isSelected ? Colors.white : Colors.black87,
+          fontFamily: 'Alexandria',
+          color: isSelected ? Stitch.ground : Colors.white,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
@@ -667,7 +608,7 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: teal700
+                        color: Stitch.aqua
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -675,7 +616,7 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                       user.email,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey[600],
+                        color: Stitch.inkMuted,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -695,14 +636,14 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.class_, size: 16, color: teal700),
+                              Icon(Icons.class_, size: 16, color: Stitch.aqua),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
                                   className,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: teal700,
+                                    color: Stitch.aqua,
                                     fontWeight: FontWeight.bold,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -723,7 +664,7 @@ class _ManageUserClassesScreenState extends State<ManageUserClassesScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: IconButton(
-                  icon: Icon(Icons.edit, color: teal700),
+                  icon: Icon(Icons.edit, color: Stitch.aqua),
                   onPressed: () => _showUpdateClassDialog(user),
                   tooltip: 'تعديل الصف',
                 ),

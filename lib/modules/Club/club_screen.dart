@@ -1,9 +1,9 @@
 import 'package:church/core/services/connectivity_service.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/modules/Club/servant_club_view.dart';
 import 'package:church/modules/Club/child_club_view.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/blocs/club/club_cubit.dart';
 import '../../core/models/user/user_model.dart';
@@ -35,14 +35,11 @@ class _ClubScreenState extends State<ClubScreen> {
       // No StreamBuilder here — sub-views (ServantClubView / ChildClubView)
       // each manage their own BlocBuilder. The outer scaffold never needs to
       // rebuild on cubit state changes, eliminating unnecessary AppBar rebuilds.
-      child: ThemedScaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: const Text(
-            'نادي صيف 2026',
-            style: TextStyle(color: Colors.white),
-          ),
-          centerTitle: true,
+      child: StitchScaffold(
+        appBar: const StitchPageHeader(
+          title: 'نادي صيف 2026',
+          subtitle: 'الألعاب والحجوزات والعملات',
+          icon: Icons.sports_esports_rounded,
         ),
         body: Column(
           children: [

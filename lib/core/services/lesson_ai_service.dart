@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
@@ -29,9 +31,12 @@ class LessonAiService {
     );
     if (fromDefine.isNotEmpty) return fromDefine;
 
-    final fromProcess =
-        Platform.environment['SUPABASE_GENERATE_LESSON_DRAFT_URL'];
-    if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
+    // Platform.environment is dart:io only — it throws on web.
+    if (!kIsWeb) {
+      final fromProcess =
+          Platform.environment['SUPABASE_GENERATE_LESSON_DRAFT_URL'];
+      if (fromProcess != null && fromProcess.isNotEmpty) return fromProcess;
+    }
 
     // Same Supabase project as the other edge functions in this app
     // (see SupabaseEndAllGamesService) — update if the project changes.

@@ -1,8 +1,9 @@
 import 'package:church/core/constants/strings.dart';
-import 'package:church/core/styles/themeScaffold.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 
 import '../../core/models/store/order_model.dart';
 import '../../core/repositories/order_repository.dart';
@@ -16,14 +17,11 @@ class OrderTrackingScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
     final orderRepo = OrderRepository();
 
-    return ThemedScaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: Text('تتبع الطلبات', style: TextStyle(color: teal100)),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: teal100),
-          onPressed: () => Navigator.pop(context),
-        ),
+    return StitchScaffold(
+      appBar: const StitchPageHeader(
+        title: 'تتبع الطلبات',
+        subtitle: 'حالة طلباتك من المتجر',
+        icon: Icons.receipt_long_rounded,
       ),
       body: user == null
           ? _buildNotLoggedIn()
@@ -32,7 +30,7 @@ class OrderTrackingScreen extends StatelessWidget {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Center(
-                    child: CircularProgressIndicator(color: teal100),
+                    child: CircularProgressIndicator(color: Colors.white),
                   );
                 }
 
@@ -48,13 +46,13 @@ class OrderTrackingScreen extends StatelessWidget {
                           SizedBox(height: 16),
                           Text(
                             'حدث خطأ في تحميل الطلبات',
-                            style: TextStyle(color: teal100, fontSize: 18),
+                            style: TextStyle(color: Colors.white, fontSize: 18),
                             textAlign: TextAlign.center,
                           ),
                           SizedBox(height: 8),
                           Text(
                             snapshot.error.toString(),
-                            style: TextStyle(color: teal300, fontSize: 12),
+                            style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                             textAlign: TextAlign.center,
                           ),
                           SizedBox(height: 16),
@@ -63,8 +61,8 @@ class OrderTrackingScreen extends StatelessWidget {
                               Navigator.pop(context);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: teal500,
-                              foregroundColor: Colors.white,
+                              backgroundColor: readableFilled(teal500),
+                              foregroundColor: onColorFor(readableFilled(teal500)),
                             ),
                             child: Text('العودة'),
                           ),
@@ -84,17 +82,17 @@ class OrderTrackingScreen extends StatelessWidget {
                         Icon(
                           Icons.receipt_long_outlined,
                           size: 80,
-                          color: teal300.withValues(alpha: 0.5),
+                          color: Stitch.inkMuted.withValues(alpha: 0.5),
                         ),
                         SizedBox(height: 16),
                         Text(
                           'لا توجد طلبات',
-                          style: TextStyle(color: teal100, fontSize: 18),
+                          style: TextStyle(color: Colors.white, fontSize: 18),
                         ),
                         SizedBox(height: 8),
                         Text(
                           'لم تقم بإنشاء أي طلبات بعد',
-                          style: TextStyle(color: teal300, fontSize: 14),
+                          style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
                         ),
                       ],
                     ),
@@ -119,11 +117,11 @@ class OrderTrackingScreen extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.login, size: 80, color: teal300),
+          Icon(Icons.login, size: 80, color: Stitch.inkMuted),
           SizedBox(height: 16),
           Text(
             'يرجى تسجيل الدخول أولاً',
-            style: TextStyle(color: teal100, fontSize: 18),
+            style: TextStyle(color: Colors.white, fontSize: 18),
           ),
         ],
       ),
@@ -136,7 +134,7 @@ class OrderTrackingScreen extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: teal700.withValues(alpha: 0.3),
+        color: Stitch.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: statusColor.withValues(alpha: 0.3)),
         boxShadow: [
@@ -165,7 +163,7 @@ class OrderTrackingScreen extends StatelessWidget {
         title: Text(
           'طلبي',
           style: TextStyle(
-            color: teal100,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 16,
           ),
@@ -176,7 +174,7 @@ class OrderTrackingScreen extends StatelessWidget {
             SizedBox(height: 4),
             Text(
               'المبلغ: \$${order.total.toStringAsFixed(2)}',
-              style: TextStyle(color: teal300, fontSize: 14),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
             ),
             SizedBox(height: 2),
             Row(
@@ -199,15 +197,15 @@ class OrderTrackingScreen extends StatelessWidget {
                 SizedBox(width: 8),
                 Text(
                   _formatDate(order.createdAt),
-                  style: TextStyle(color: teal300, fontSize: 12),
+                  style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                 ),
               ],
             ),
           ],
         ),
-        trailing: Icon(Icons.expand_more, color: teal100),
+        trailing: Icon(Icons.expand_more, color: Colors.white),
         children: [
-          Divider(color: teal300.withValues(alpha: 0.3)),
+          Divider(color: Colors.white.withValues(alpha: 0.12)),
           SizedBox(height: 8),
 
           // Order Items
@@ -216,7 +214,7 @@ class OrderTrackingScreen extends StatelessWidget {
             child: Text(
               'المنتجات:',
               style: TextStyle(
-                color: teal100,
+                color: Colors.white,
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
               ),
@@ -247,7 +245,7 @@ class OrderTrackingScreen extends StatelessWidget {
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: teal100,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
@@ -258,7 +256,7 @@ class OrderTrackingScreen extends StatelessWidget {
                             width: 40,
                             height: 40,
                             color: teal500.withValues(alpha: 0.2),
-                            child: Icon(Icons.image, color: teal300, size: 20),
+                            child: Icon(Icons.image, color: Stitch.inkMuted, size: 20),
                           );
                         },
                       ),
@@ -270,13 +268,13 @@ class OrderTrackingScreen extends StatelessWidget {
                       children: [
                         Text(
                           item.productTitle,
-                          style: TextStyle(color: teal100, fontSize: 14),
+                          style: TextStyle(color: Colors.white, fontSize: 14),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           'الكمية: ${item.quantity}',
-                          style: TextStyle(color: teal300, fontSize: 12),
+                          style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -284,7 +282,7 @@ class OrderTrackingScreen extends StatelessWidget {
                   Text(
                     '\$${item.totalPrice.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: teal100,
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
@@ -294,7 +292,7 @@ class OrderTrackingScreen extends StatelessWidget {
             ),
           ),
 
-          Divider(color: teal300.withValues(alpha: 0.3)),
+          Divider(color: Colors.white.withValues(alpha: 0.12)),
 
           // Admin Notes
           if (order.notes != null && order.notes!.isNotEmpty) ...[
@@ -326,7 +324,7 @@ class OrderTrackingScreen extends StatelessWidget {
                   SizedBox(height: 6),
                   Text(
                     order.notes!,
-                    style: TextStyle(color: teal100, fontSize: 13),
+                    style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ],
               ),
@@ -368,7 +366,7 @@ class OrderTrackingScreen extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: teal300, fontSize: 13)),
+          Text(label, style: TextStyle(color: Stitch.inkMuted, fontSize: 13)),
           Text(
             value,
             style: TextStyle(

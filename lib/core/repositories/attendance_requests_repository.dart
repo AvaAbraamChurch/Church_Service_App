@@ -1,3 +1,4 @@
+import 'package:church/core/services/event_notifier.dart';
 import 'package:church/core/models/attendance/attendance_request_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -15,6 +16,8 @@ class AttendanceRequestsRepository {
   /// Uses auto-id; duplicates are allowed (UI can prevent if needed).
   Future<String> createRequest(AttendanceRequestModel request) async {
     final doc = await _col.add(request.toMap());
+    EventNotifier.instance
+        .fire(NotifyEvent.attendanceRequestCreated, 'attendance_requests/${doc.id}');
     return doc.id;
   }
 
@@ -60,6 +63,11 @@ class AttendanceRequestsRepository {
 
   Future<void> updateRequest(String requestId, Map<String, dynamic> data) async {
     await _col.doc(requestId).update(data);
+    final status = data['status'];
+    if (status is String && status != 'pending') {
+      EventNotifier.instance.fire(
+          NotifyEvent.attendanceRequestReviewed, 'attendance_requests/$requestId');
+    }
   }
 }
 

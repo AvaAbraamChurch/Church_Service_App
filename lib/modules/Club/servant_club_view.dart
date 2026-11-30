@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church/core/styles/themeScaffold.dart';
@@ -724,7 +726,7 @@ class _ServantFAB extends StatelessWidget {
     return FloatingActionButton(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onPressed: () => _showManagementMenu(context),
-      child: const Icon(Icons.tune_rounded, color: Colors.white),
+      child: const Icon(Icons.tune_rounded),
     );
   }
 
@@ -847,7 +849,8 @@ class _ManagementMenu extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700,
+            foregroundColor: onColorFor(Colors.red.shade700),),
             child: const Text('إنهاء الآن'),
           ),
         ],
@@ -884,8 +887,8 @@ class _MenuBtn extends StatelessWidget {
         icon: Icon(icon),
         label: Text(label),
         style: FilledButton.styleFrom(
-          backgroundColor: color != null ? c : colorScheme.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: readableFilled(c),
+          foregroundColor: onColorFor(readableFilled(c)),
           padding: const EdgeInsets.symmetric(vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),

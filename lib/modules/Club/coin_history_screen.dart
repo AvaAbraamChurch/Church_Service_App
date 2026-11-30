@@ -1,9 +1,8 @@
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/models/club/coin_transaction_model.dart';
-import '../../core/styles/colors.dart';
 
 class CoinHistoryScreen extends StatelessWidget {
   final List<CoinTransaction> transactions;
@@ -20,10 +19,11 @@ class CoinHistoryScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: const Text('سجل العملات'),
-        centerTitle: true,
+    return StitchScaffold(
+      appBar: const StitchPageHeader(
+        title: 'سجل العملات',
+        subtitle: 'كل العملات اللي كسبتها وصرفتها',
+        icon: Icons.monetization_on_rounded,
       ),
       body: transactions.isEmpty
           ? Center(
@@ -32,11 +32,11 @@ class CoinHistoryScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.receipt_long_outlined,
                       size: 64,
-                      color: colorScheme.onSurface.withValues(alpha: 0.3)),
+                      color: Stitch.inkMuted),
                   const SizedBox(height: 16),
                   Text('لا يوجد سجل بعد',
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: colorScheme.onSurface.withValues(alpha: 0.5),
+                        color: Stitch.inkMuted,
                       )),
                 ],
               ),
@@ -112,11 +112,10 @@ class CoinHistoryScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: colorScheme.surface,
+                              color: Stitch.card,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: colorScheme.outlineVariant
-                                    .withValues(alpha: 0.5),
+                                color: Colors.white.withValues(alpha: 0.12),
                               ),
                               boxShadow: [
                                 BoxShadow(
@@ -135,8 +134,8 @@ class CoinHistoryScreen extends StatelessWidget {
                                   height: 44,
                                   decoration: BoxDecoration(
                                     color: isAdded
-                                        ? Colors.green.withValues(alpha: 0.12)
-                                        : Colors.red.withValues(alpha: 0.12),
+                                        ? Colors.green.withValues(alpha: 0.2)
+                                        : Colors.red.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(
@@ -144,8 +143,8 @@ class CoinHistoryScreen extends StatelessWidget {
                                         ? Icons.add_circle_outline
                                         : Icons.remove_circle_outline,
                                     color: isAdded
-                                        ? Colors.green.shade600
-                                        : Colors.red.shade600,
+                                        ? Colors.green.shade300
+                                        : Colors.red.shade300,
                                     size: 22,
                                   ),
                                 ),
@@ -159,7 +158,7 @@ class CoinHistoryScreen extends StatelessWidget {
                                       Text(
                                         tx.reason,
                                         style: TextStyle(
-                                          color: teal900,
+                                          color: Colors.white,
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -170,8 +169,7 @@ class CoinHistoryScreen extends StatelessWidget {
                                             .format(tx.timestamp),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.5),
+                                          color: Stitch.inkMuted,
                                         ),
                                       ),
                                     ],
@@ -184,8 +182,8 @@ class CoinHistoryScreen extends StatelessWidget {
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: isAdded
-                                        ? Colors.green.shade600
-                                        : Colors.red.shade600,
+                                        ? Colors.green.shade300
+                                        : Colors.red.shade300,
                                   ),
                                 ),
                               ],

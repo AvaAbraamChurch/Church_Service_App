@@ -2,6 +2,7 @@ import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/repositories/attendance_repository.dart';
 import 'package:church/core/repositories/local_points_repository.dart';
 import 'package:church/core/repositories/visit_repository.dart';
+import 'package:church/core/services/coupon_notifier.dart';
 import 'package:church/core/services/coupon_points_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -22,6 +23,15 @@ class _FakeLocal implements LocalPointsRepository {
 }
 
 const _x = FamilyScope(userClass: 'X', userGender: 'M');
+
+Future<void> _noopSender({
+  required String userId,
+  required String title,
+  required String body,
+  required Map<String, String> data,
+  required String type,
+  List<String>? fcmTokens,
+}) async {}
 
 void main() {
   late FakeFirebaseFirestore fs;
@@ -87,7 +97,10 @@ void main() {
 
   group('points', () {
     CouponPointsService svc() => CouponPointsService(
-        firestore: fs, localRepo: _FakeLocal(), connectivity: _Online());
+        firestore: fs,
+        localRepo: _FakeLocal(),
+        connectivity: _Online(),
+        notifier: CouponNotifier(firestore: fs, sender: _noopSender));
 
     Future<void> tx(String cls, int pts) =>
         fs.collection('pointsTransactions').add({

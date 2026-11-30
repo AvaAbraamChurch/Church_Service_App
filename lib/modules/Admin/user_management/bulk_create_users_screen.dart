@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:church/core/services/supabase_bulk_create_users.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 
 class BulkCreateUsersScreen extends StatefulWidget {
   const BulkCreateUsersScreen({super.key});
@@ -115,10 +116,11 @@ class _BulkCreateUsersScreenState extends State<BulkCreateUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: AppBar(
-        title: const Text('إضافة مستخدمين بالجملة'),
-        backgroundColor: teal700,
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'إضافة مستخدمين بالجملة',
+        subtitle: 'إنشاء حسابات كثيرة مرة واحدة',
+        icon: Icons.group_add_rounded,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -162,6 +164,7 @@ class _BulkCreateUsersScreenState extends State<BulkCreateUsersScreen> {
               Row(
                 children: [
                   OutlinedButton.icon(
+                    style: onDarkOutlinedButtonStyle,
                     onPressed: _isSubmitting
                         ? null
                         : () {
@@ -183,8 +186,8 @@ class _BulkCreateUsersScreenState extends State<BulkCreateUsersScreen> {
                           : const Icon(Icons.cloud_upload_outlined),
                       label: Text(_isSubmitting ? 'Submitting...' : 'Create Users'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                     ),

@@ -1,6 +1,8 @@
 import 'dart:async'; // 👈 For unawaited()
 import 'dart:convert'; // 👈 For jsonEncode in health check
+import 'package:church/modules/Notifications/push_tap_router.dart';
 import 'package:church/core/blocs/admin_user/admin_user_cubit.dart';
+import 'package:church/core/services/active_family.dart';
 import 'package:church/modules/Splash/splash_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -24,10 +26,12 @@ import 'core/repositories/local_attendance_repository.dart';
 import 'core/repositories/local_points_repository.dart';
 import 'core/services/points_sync_service.dart';
 import 'core/utils/notification_service.dart'; // ✅ Your updated service
+import 'core/styles/responsive.dart';
 import 'firebase_options.dart';
 import 'shared/bloc_observer.dart';
 import 'core/services/club_cache_service.dart';
 import 'core/services/connectivity_service.dart';
+import 'core/services/coupon_notification_router.dart';
 
 // ============ NotificationService Singleton ============
 NotificationService? _notificationServiceInstance;
@@ -48,6 +52,9 @@ final AndroidNotificationChannel channel = AndroidNotificationChannel(
   importance: Importance.high,
 );
 
+final CouponNotificationRouter _couponRouter =
+    CouponNotificationRouter(navigatorKey: appNavigatorKey);
+
 // ============ Helper: Show Local Notification ============
 Future<void> showLocalNotification(RemoteMessage message) async {
   final notification = message.notification;
@@ -59,7 +66,8 @@ Future<void> showLocalNotification(RemoteMessage message) async {
       data['message'] ??
       data['body_text'] ??
       'You have a new message';
-  final payload = data['click_action'] ?? data['payload'];
+  final payload = CouponNotificationRouter.payloadForData(data) ??
+      (data['click_action'] ?? data['payload']);
 
   try {
     // Use the service's method for consistent notification display
@@ -279,6 +287,9 @@ Future<void> checkNotificationServiceHealth() async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await ActiveFamily.init();
+  CouponNotificationRouter.otherTaps = (d) => PushTapRouter().open(d);
+  CouponNotificationRouter.canOpenOther = PushTapRouter.handles;
 
   // ── Firestore offline persistence ─────────────────────────────────────────
   // Must be set before any Firestore read/write.
@@ -412,9 +423,7 @@ void main() async {
 
     await flutterLocalNotificationsPlugin.initialize(
       initializationSettings,
-      onDidReceiveNotificationResponse: (NotificationResponse response) {
-        // Handle notification tap (optional: navigate to screen)
-      },
+      onDidReceiveNotificationResponse: onLocalNotificationResponse,
     );
 
     await flutterLocalNotificationsPlugin
@@ -445,9 +454,22 @@ void main() async {
 
     // App opened from notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      // Optional: Navigate to specific screen based on message.data
       // saveNotificationToFirestore is already called in background handler
+      unawaited(_couponRouter.open(message.data));
     });
+
+    // Cold start from a notification tap
+    try {
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null &&
+          (CouponNotificationRouter.isCouponUpdate(initial.data) ||
+              PushTapRouter.handles(initial.data))) {
+        // Held until HomeLayout is up; the splash would wipe a pushed route.
+        CouponNotificationRouter.setPending(initial.data);
+      }
+    } catch (e) {
+      debugPrint('getInitialMessage failed: $e');
+    }
 
     // ============ Remote Config Setup ============
     final remoteConfig = FirebaseRemoteConfig.instance;
@@ -553,6 +575,7 @@ class _MyAppState extends State<MyApp> {
         child: Consumer<ThemeProvider>(
           builder: (context, themeProvider, child) {
             return MaterialApp(
+              navigatorKey: appNavigatorKey,
               localizationsDelegates: const [
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
@@ -561,6 +584,7 @@ class _MyAppState extends State<MyApp> {
               supportedLocales: const [Locale('ar')],
               debugShowCheckedModeBanner: false,
               theme: themeProvider.currentTheme,
+              builder: (context, child) => AppResponsiveShell(child: child),
               home: widget.startWidget,
             );
           },

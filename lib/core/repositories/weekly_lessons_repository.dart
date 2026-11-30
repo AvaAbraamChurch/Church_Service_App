@@ -1,3 +1,4 @@
+import 'package:church/core/services/event_notifier.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/curriculum/weekly_lesson_model.dart';
@@ -117,6 +118,10 @@ class WeeklyLessonsRepository {
     final data = lesson.toJson();
     data['createdAt'] = Timestamp.fromDate(DateTime.now());
     final docRef = await _lessonsCollection.add(data);
+    if (data['status'] == WeeklyLessonStatus.published.key) {
+      EventNotifier.instance.fire(
+          NotifyEvent.lessonPublished, '${_lessonsCollection.path}/${docRef.id}');
+    }
     return docRef.id;
   }
 
@@ -132,6 +137,8 @@ class WeeklyLessonsRepository {
     await updateLesson(lessonId, {
       'status': WeeklyLessonStatus.published.key,
     });
+    EventNotifier.instance.fire(
+        NotifyEvent.lessonPublished, '${_lessonsCollection.path}/$lessonId');
   }
 
   Future<void> unpublishLesson(String lessonId) async {

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -701,8 +703,10 @@ class _ActionButtons extends StatelessWidget {
           child: FilledButton(
             onPressed: isOnline ? () => _confirmMarkPlayed(context) : null,
             style: FilledButton.styleFrom(
-              backgroundColor: isOnline ? Colors.green.shade600 : Colors.grey.shade400,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(Colors.green.shade600),
+              foregroundColor: onColorFor(readableFilled(Colors.green.shade600)),
+              disabledBackgroundColor: Colors.grey.shade300,
+              disabledForegroundColor: Colors.grey.shade700,
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               shape:
@@ -742,7 +746,8 @@ class _ActionButtons extends StatelessWidget {
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: FilledButton.styleFrom(
-                  backgroundColor: Colors.green.shade600),
+                  backgroundColor: readableFilled(Colors.green.shade600),
+                  foregroundColor: onColorFor(readableFilled(Colors.green.shade600)),),
               child: const Text('نعم، انتهى')),
         ],
       ),
@@ -763,7 +768,8 @@ class _ActionButtons extends StatelessWidget {
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               style:
-                  FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+                  FilledButton.styleFrom(backgroundColor: Colors.red.shade700,
+                  foregroundColor: onColorFor(Colors.red.shade700),),
               child: const Text('إزالة')),
         ],
       ),

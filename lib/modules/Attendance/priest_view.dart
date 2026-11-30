@@ -487,6 +487,16 @@ class _PriestViewState extends State<PriestView> {
                                 );
                               }
                               return;
+                            } on CouponInsufficientBalanceException {
+                              if (mounted) {
+                                _showSnack('الرصيد لا يكفي للخصم', error: true);
+                              }
+                              return;
+                            } on CouponChildNotFoundException {
+                              if (mounted) {
+                                _showSnack('تعذر العثور على المخدوم', error: true);
+                              }
+                              return;
                             }
                             // Sync local list with cubit's updated cache
                             if (mounted) {

@@ -5,10 +5,12 @@ import 'package:church/core/blocs/curriculum/weekly_lesson_states.dart';
 import 'package:church/core/models/competitions/competition_model.dart';
 import 'package:church/core/models/curriculum/weekly_lesson_model.dart';
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/services/cloudinary_upload_service.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Servant/priest authoring screen for one weekly lesson: upload the class's
@@ -36,11 +38,16 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
   final _storyController = TextEditingController();
   final _verseController = TextEditingController();
   final _verseRefController = TextEditingController();
+  final _videoController = TextEditingController();
+  bool _uploadingVideo = false;
   final List<TextEditingController> _discussionControllers = [];
   List<QuestionModel> _quiz = [];
 
   String? _pdfUrl;
   bool _reviewMode = false;
+
+  /// True once the form was filled from an AI draft.
+  bool _fromAi = false;
 
   @override
   void initState() {
@@ -51,6 +58,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
       _storyController.text = existing.story;
       _verseController.text = existing.verseText;
       _verseRefController.text = existing.verseReference ?? '';
+      _videoController.text = existing.videoUrl ?? '';
       _discussionControllers.addAll(
         existing.discussionQuestions.map(
           (q) => TextEditingController(text: q.text),
@@ -68,6 +76,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
     _storyController.dispose();
     _verseController.dispose();
     _verseRefController.dispose();
+    _videoController.dispose();
     for (final c in _discussionControllers) {
       c.dispose();
     }
@@ -96,11 +105,15 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
+      withData: true, // web gives bytes only, never a path
     );
-    if (result == null || result.files.single.path == null) return;
-
-    final file = File(result.files.single.path!);
-    final url = await cubit.uploadCurriculumPdf(file, widget.className);
+    if (result == null || result.files.isEmpty) return;
+    final picked = result.files.single;
+    final bytes =
+        picked.bytes ??
+        (picked.path == null ? null : await File(picked.path!).readAsBytes());
+    if (bytes == null) return;
+    final url = await cubit.uploadCurriculumPdfBytes(bytes, widget.className);
     if (url != null && mounted) {
       setState(() => _pdfUrl = url);
     }
@@ -115,6 +128,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
     if (draft != null && mounted) {
       setState(() {
         _fillFromDraft(draft);
+        _fromAi = true;
         _reviewMode = true;
       });
     }
@@ -132,6 +146,9 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
       title: _titleController.text.trim(),
       status: existing?.status ?? WeeklyLessonStatus.draft,
       sourcePdfUrl: _pdfUrl,
+      videoUrl: _videoController.text.trim().isEmpty
+          ? null
+          : _videoController.text.trim(),
       story: _storyController.text.trim(),
       verseText: _verseController.text.trim(),
       verseReference: _verseRefController.text.trim().isEmpty
@@ -142,7 +159,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
           .where((q) => q.text.isNotEmpty)
           .toList(),
       quiz: _quiz,
-      generatedByAI: existing?.generatedByAI ?? true,
+      generatedByAI: (existing?.generatedByAI ?? false) || _fromAi,
       createdBy: existing?.createdBy ?? widget.user.id,
       weekOf: existing?.weekOf ?? DateTime.now(),
       createdAt: existing?.createdAt,
@@ -153,6 +170,19 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
     if (_titleController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('اكتب عنوان الدرس أولاً')),
+      );
+      return;
+    }
+    final videoError = lessonVideoError(_videoController.text);
+    if (videoError != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('فيديو الدرس: $videoError')));
+      return;
+    }
+    if (_uploadingVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('استنى لحد ما الفيديو يخلص رفع')),
       );
       return;
     }
@@ -189,16 +219,11 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
               state is GenerateDraftLoading ||
               state is SaveLessonLoading;
 
-          return ThemedScaffold(
-            appBar: PreferredSize(
-              preferredSize: const Size.fromHeight(60),
-              child: AppBar(
-                title: Text(
-                  'درس ${widget.className}',
-                  style: const TextStyle(fontFamily: 'Alexandria'),
-                ),
-                backgroundColor: teal700,
-              ),
+          return StitchScaffold(
+            appBar: StitchPageHeader(
+              title: 'درس ${widget.className}',
+              subtitle: 'إضافة أو تعديل الدرس',
+              icon: Icons.edit_note_rounded,
             ),
             body: Stack(
               children: [
@@ -282,7 +307,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
             const SizedBox(height: 16),
             Text(
               _pdfUrl == null
-                  ? 'ارفع ملف المنهج (PDF) الخاص بفصل ${widget.className}'
+                  ? 'ارفع ملف المنهج (PDF) الخاص بفصل ${widget.className} علشان الذكاء الاصطناعي يجهزلك مسودة'
                   : 'تم رفع الملف بنجاح',
               style: const TextStyle(fontFamily: 'Alexandria', fontSize: 16),
               textAlign: TextAlign.center,
@@ -296,8 +321,8 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
                 style: const TextStyle(fontFamily: 'Alexandria'),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: teal500,
-                foregroundColor: Colors.white,
+                backgroundColor: readableFilled(teal500),
+                foregroundColor: onColorFor(readableFilled(teal500)),
               ),
             ),
             if (_pdfUrl != null) ...[
@@ -314,15 +339,19 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
                   foregroundColor: Colors.white,
                 ),
               ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: _startBlank,
-                child: const Text(
-                  'أو ابدأ بكتابة الدرس يدوياً',
-                  style: TextStyle(fontFamily: 'Alexandria'),
-                ),
-              ),
             ],
+            const SizedBox(height: 12),
+            TextButton(
+              key: const Key('lesson-start-manual'),
+              style: onDarkTextButtonStyle,
+              onPressed: _startBlank,
+              child: Text(
+                _pdfUrl == null
+                    ? 'أو اكتب الدرس بنفسك من غير PDF'
+                    : 'أو ابدأ بكتابة الدرس يدوياً',
+                style: const TextStyle(fontFamily: 'Alexandria'),
+              ),
+            ),
           ],
         ),
       ),
@@ -337,6 +366,9 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
         children: [
           _sectionLabel('عنوان الدرس'),
           _textField(_titleController, maxLines: 1),
+          const SizedBox(height: 16),
+          _sectionLabel('فيديو الدرس (اختياري)'),
+          _videoSection(),
           const SizedBox(height: 16),
           _sectionLabel('القصة'),
           _textField(_storyController, maxLines: 6),
@@ -384,14 +416,14 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
             style: TextStyle(
               fontFamily: 'Alexandria',
               fontSize: 12,
-              color: Colors.grey[600],
+              color: Colors.white60,
             ),
           ),
           const SizedBox(height: 8),
           ..._quiz.map(
             (q) => Card(
               margin: const EdgeInsets.only(bottom: 8),
-              color: Colors.white,
+              color: const Color(0xB3004D56),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -402,7 +434,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
                       style: const TextStyle(
                         fontFamily: 'Alexandria',
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF111827),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -415,8 +447,8 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
                                 : Icons.circle_outlined,
                             size: 16,
                             color: a.id == q.correctAnswerId
-                                ? Colors.green
-                                : Colors.grey,
+                                ? const Color(0xFF6FCF97)
+                                : Colors.white38,
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -424,7 +456,7 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
                               a.answerText,
                               style: const TextStyle(
                                 fontFamily: 'Alexandria',
-                                color: Color(0xFF374151),
+                                color: Color(0xE6E6FAF6),
                               ),
                             ),
                           ),
@@ -438,6 +470,107 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _uploadVideo() async {
+    final uploader = CloudinaryUploadService();
+    final picked = await uploader.pickVideoFromGallery();
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingVideo = true);
+    try {
+      final url = await uploader.uploadLessonVideo(picked, widget.className);
+      if (!mounted) return;
+      setState(() => _videoController.text = url);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر رفع الفيديو، حاول مرة أخرى')),
+      );
+    } finally {
+      if (mounted) setState(() => _uploadingVideo = false);
+    }
+  }
+
+  /// YouTube link field + «رفع فيديو» button. An uploaded video's URL is put
+  /// in the same field, so one value is saved either way.
+  Widget _videoSection() {
+    final url = _videoController.text.trim();
+    final isYouTube = youTubeIdOf(url) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('lesson-video-url'),
+          controller: _videoController,
+          onChanged: (_) => setState(() {}),
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontFamily: 'Alexandria', color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'الصق لينك يوتيوب هنا',
+            hintStyle: const TextStyle(color: Colors.white38),
+            prefixIcon: Icon(
+              isYouTube ? Icons.smart_display_rounded : Icons.link_rounded,
+              color: isYouTube ? Colors.redAccent : Colors.white54,
+            ),
+            suffixIcon: url.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'إزالة الفيديو',
+                    icon: const Icon(Icons.close, color: Colors.white70),
+                    onPressed: () => setState(_videoController.clear),
+                  ),
+            errorText: lessonVideoError(url),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0x33FFFFFF)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFD3A34E), width: 2),
+            ),
+            filled: true,
+            fillColor: const Color(0x14FFFFFF),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'أو ارفع فيديو من الموبايل',
+                style: TextStyle(
+                  fontFamily: 'Alexandria',
+                  color: Colors.white60,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('lesson-video-upload'),
+              onPressed: _uploadingVideo ? null : _uploadVideo,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFD3A34E),
+                side: const BorderSide(color: Color(0xFFD3A34E)),
+              ),
+              icon: _uploadingVideo
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFFD3A34E),
+                      ),
+                    )
+                  : const Icon(Icons.video_call_rounded),
+              label: Text(
+                _uploadingVideo ? 'جارٍ الرفع…' : 'رفع فيديو',
+                style: const TextStyle(fontFamily: 'Alexandria'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -464,15 +597,21 @@ class _CreateWeeklyLessonScreenState extends State<CreateWeeklyLessonScreen> {
     return TextField(
       controller: controller,
       maxLines: maxLines,
-      style: const TextStyle(
-        fontFamily: 'Alexandria',
-        color: Color(0xFF111827),
-      ),
+      style: const TextStyle(fontFamily: 'Alexandria', color: Colors.white),
       decoration: InputDecoration(
         hintText: hint,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        hintStyle: const TextStyle(color: Colors.white38),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0x33FFFFFF)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFD3A34E), width: 2),
+        ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0x14FFFFFF),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
           vertical: 10,

@@ -1,12 +1,13 @@
 import 'package:church/core/blocs/curriculum/weekly_lesson_cubit.dart';
 import 'package:church/core/models/curriculum/weekly_lesson_model.dart';
 import 'package:church/core/models/user/user_model.dart';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/core/utils/weekly_lessons_seeder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'create_weekly_lesson_screen.dart';
@@ -37,16 +38,11 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
       // Builder gives us a context that sits UNDER the BlocProvider, so
       // WeeklyLessonCubit.get(context) in the body resolves correctly.
       child: Builder(
-        builder: (context) => ThemedScaffold(
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(60),
-            child: AppBar(
-              title: const Text(
-                'المنهج الأسبوعي',
-                style: TextStyle(fontFamily: 'Alexandria'),
-              ),
-              backgroundColor: teal700,
-            ),
+        builder: (context) => StitchScaffold(
+          appBar: StitchPageHeader(
+            title: 'المنهج الأسبوعي',
+            subtitle: 'دروس كل أسبوع للأسرة',
+            icon: Icons.menu_book_rounded,
           ),
           body: assignedClasses.isEmpty && !_isPriest
               ? _buildNoClassesAssigned()
@@ -63,7 +59,7 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.menu_book_outlined, size: 64, color: Colors.grey[400]),
+            Icon(Icons.menu_book_outlined, size: 64, color: Stitch.inkMuted),
             const SizedBox(height: 16),
             const Text(
               'لم يتم تعيينك لإدارة منهج أي فصل بعد',
@@ -76,7 +72,7 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
               style: TextStyle(
                 fontFamily: 'Alexandria',
                 fontSize: 13,
-                color: Colors.grey[600],
+                color: Colors.white70,
               ),
               textAlign: TextAlign.center,
             ),
@@ -125,9 +121,13 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
                 style: const TextStyle(fontFamily: 'Alexandria'),
               ),
               selected: isSelected,
-              selectedColor: teal500,
+              selectedColor: const Color(0xFFD3A34E),
+              backgroundColor: const Color(0xB3004D56),
+              showCheckmark: false,
+              side: BorderSide.none,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : Colors.black87,
+                color: isSelected ? const Color(0xFF003844) : Colors.white,
+                fontWeight: FontWeight.bold,
               ),
               onSelected: (_) => setState(() => _selectedClass = className),
             );
@@ -160,8 +160,7 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
 
         final lessons = snapshot.data ?? [];
 
-        return Scaffold(
-          backgroundColor: Colors.transparent,
+        return StitchScaffold(
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => Navigator.push(
               context,
@@ -195,17 +194,21 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
                         Icon(
                           Icons.menu_book_outlined,
                           size: 64,
-                          color: Colors.grey[400],
+                          color: Stitch.inkMuted,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           'لا توجد دروس لفصل $className بعد',
-                          style: const TextStyle(fontFamily: 'Alexandria'),
+                          style: const TextStyle(
+                            fontFamily: 'Alexandria',
+                            color: Colors.white,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                         if (kDebugMode) ...[
                           const SizedBox(height: 16),
                           OutlinedButton.icon(
+                            style: onDarkOutlinedButtonStyle,
                             onPressed: () =>
                                 _seedSampleData(context, className),
                             icon: const Icon(Icons.dataset_outlined),
@@ -253,17 +256,16 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: const Color(0xB3004D56),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isPublished
+              ? const Color(0xFF6FCF97).withValues(alpha: 0.35)
+              : const Color(0xFFD3A34E).withValues(alpha: 0.35),
+        ),
       ),
       child: ListTile(
+        iconColor: Colors.white70,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         onTap: () => Navigator.push(
           context,
@@ -279,10 +281,14 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
           ),
         ),
         leading: CircleAvatar(
-          backgroundColor: isPublished ? Colors.green[100] : Colors.amber[100],
+          backgroundColor: isPublished
+              ? const Color(0x336FCF97)
+              : const Color(0x33D3A34E),
           child: Icon(
             isPublished ? Icons.check_circle : Icons.edit_note,
-            color: isPublished ? Colors.green[700] : Colors.amber[800],
+            color: isPublished
+                ? const Color(0xFF6FCF97)
+                : const Color(0xFFD3A34E),
           ),
         ),
         title: Text(
@@ -290,11 +296,16 @@ class _WeeklyLessonsScreenState extends State<WeeklyLessonsScreen> {
           style: const TextStyle(
             fontFamily: 'Alexandria',
             fontWeight: FontWeight.bold,
+            color: Colors.white,
           ),
         ),
         subtitle: Text(
           '${lesson.status.label}${lesson.generatedByAI ? ' • تم إنشاؤه بالذكاء الاصطناعي' : ''}',
-          style: const TextStyle(fontFamily: 'Alexandria', fontSize: 12),
+          style: const TextStyle(
+            fontFamily: 'Alexandria',
+            fontSize: 12,
+            color: Color(0xB3E6FAF6),
+          ),
         ),
         trailing: PopupMenuButton<String>(
           onSelected: (value) {

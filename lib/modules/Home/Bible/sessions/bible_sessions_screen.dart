@@ -350,7 +350,8 @@ class _BibleSessionsScreenState extends State<BibleSessionsScreen> {
         isThreeLine: true,
         trailing: live
             ? FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: teal600),
+                style: FilledButton.styleFrom(backgroundColor: teal600,
+                foregroundColor: onColorFor(teal600),),
                 onPressed: () => openBibleSession(context, widget.user, s.id),
                 child: Text(
                   _staff ? 'ادخل' : 'انضم',
@@ -658,6 +659,7 @@ class _CreateBibleSessionSheetState extends State<CreateBibleSessionSheet> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: teal600,
+                  foregroundColor: onColorFor(teal600),
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 ),
                 onPressed: _saving ? null : _create,

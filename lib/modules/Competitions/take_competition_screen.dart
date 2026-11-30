@@ -1,8 +1,13 @@
 import 'package:church/core/blocs/competitions/competitions_cubit.dart';
+import 'package:church/core/styles/button_themes.dart';
+import 'package:church/core/styles/colors.dart';
 import 'package:church/core/models/competitions/competition_model.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/styles/themeScaffold.dart';
 import 'package:flutter/material.dart';
+
+/// Success-green filled-button background that is readable with white text.
+final Color _successGreen = readableFilled(const Color(0xFF43A047));
 
 
 class TakeCompetitionScreen extends StatefulWidget {
@@ -723,8 +728,8 @@ class _TakeCompetitionScreenState extends State<TakeCompetitionScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF43A047),
-                            foregroundColor: Colors.white,
+                            backgroundColor: _successGreen,
+                            foregroundColor: onColorFor(_successGreen),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -739,8 +744,8 @@ class _TakeCompetitionScreenState extends State<TakeCompetitionScreen> {
                     child: ElevatedButton(
                       onPressed: _submitAnswers,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF43A047),
-                        foregroundColor: Colors.white,
+                        backgroundColor: _successGreen,
+                        foregroundColor: onColorFor(_successGreen),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),

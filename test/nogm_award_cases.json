@@ -1,0 +1,17 @@
+{
+  "quizAward": [
+    {"baseStars": 30, "baseCoupons": 15, "correct": 4, "total": 4, "isFirst": true, "firstBonusPercent": 20, "stars": 36, "coupons": 18},
+    {"baseStars": 30, "baseCoupons": 15, "correct": 3, "total": 4, "isFirst": false, "firstBonusPercent": 20, "stars": 23, "coupons": 11},
+    {"baseStars": 30, "baseCoupons": 15, "correct": 0, "total": 4, "isFirst": false, "firstBonusPercent": 20, "stars": 0, "coupons": 0},
+    {"baseStars": 30, "baseCoupons": 15, "correct": 4, "total": 4, "isFirst": false, "firstBonusPercent": 20, "stars": 30, "coupons": 15},
+    {"baseStars": 30, "baseCoupons": 15, "correct": 0, "total": 0, "isFirst": false, "firstBonusPercent": 20, "stars": 0, "coupons": 0}
+  ],
+  "applyAward": [
+    {"starPoints": 99, "pendingCoupons": 5, "alreadyReached": false, "stars": 10, "coupons": 3, "starTarget": 100,
+     "expect": {"starPoints": 109, "pendingCoupons": 8, "reachedNow": true}},
+    {"starPoints": 120, "pendingCoupons": 8, "alreadyReached": true, "stars": 10, "coupons": 3, "starTarget": 100,
+     "expect": {"starPoints": 130, "pendingCoupons": 11, "reachedNow": false}},
+    {"starPoints": 10, "pendingCoupons": 0, "alreadyReached": false, "stars": 10, "coupons": 5, "starTarget": 100,
+     "expect": {"starPoints": 20, "pendingCoupons": 5, "reachedNow": false}}
+  ]
+}

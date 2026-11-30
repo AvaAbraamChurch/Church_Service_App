@@ -66,6 +66,14 @@ class UserModel {
   /// `storeAdminClasses` — a servant may manage a class's curriculum without
   /// managing its store, or vice versa.
   final List<String> curriculumClasses;
+
+  /// Extra classes (same gender) a servant is in charge of besides
+  /// [userClass]. Set only by a priest/admin.
+  final List<String> servedClasses;
+
+  /// The servant's real class while he works on another of his classes
+  /// (see ActiveFamily). Never stored in Firestore.
+  final String? homeClass;
   final bool isActive;
 
   const UserModel({
@@ -97,6 +105,8 @@ class UserModel {
     this.storeAdmin = false,
     this.storeAdminClasses = const [],
     this.curriculumClasses = const [],
+    this.servedClasses = const [],
+    this.homeClass,
     this.isActive = true,
   });
 
@@ -127,6 +137,8 @@ class UserModel {
     bool? storeAdmin,
     List<String>? storeAdminClasses,
     List<String>? curriculumClasses,
+    List<String>? servedClasses,
+    String? homeClass,
     bool? isActive,
   }) {
     return UserModel(
@@ -157,6 +169,8 @@ class UserModel {
       storeAdmin: storeAdmin ?? this.storeAdmin,
       storeAdminClasses: storeAdminClasses ?? this.storeAdminClasses,
       curriculumClasses: curriculumClasses ?? this.curriculumClasses,
+      servedClasses: servedClasses ?? this.servedClasses,
+      homeClass: homeClass ?? this.homeClass,
       isActive: isActive ?? this.isActive,
     );
   }
@@ -188,6 +202,7 @@ class UserModel {
       'storeAdmin': storeAdmin,
       'storeAdminClasses': storeAdminClasses,
       'curriculumClasses': curriculumClasses,
+      if (servedClasses.isNotEmpty) 'servedClasses': servedClasses,
       'isActive': isActive,
       if (birthday != null) 'birthday': Timestamp.fromDate(birthday!),
     };
@@ -238,7 +253,17 @@ class UserModel {
               (data['curriculumClasses'] as Iterable).whereType<String>(),
             )
           : <String>[],
+      servedClasses: (data['servedClasses'] is Iterable)
+          ? List<String>.from(
+              (data['servedClasses'] as Iterable).whereType<String>(),
+            )
+          : <String>[],
       isActive: (data['isActive'] ?? true) as bool,
+      createdAt: switch (data['createdAt']) {
+        Timestamp t => t.toDate(),
+        String v => DateTime.tryParse(v),
+        _ => null,
+      },
     );
   }
 
@@ -283,6 +308,8 @@ class UserModel {
         other.storeAdminClasses.toSet().containsAll(storeAdminClasses) &&
         other.curriculumClasses.length == curriculumClasses.length &&
         other.curriculumClasses.toSet().containsAll(curriculumClasses) &&
+        other.servedClasses.length == servedClasses.length &&
+        other.servedClasses.toSet().containsAll(servedClasses) &&
         other.isActive == isActive;
   }
 

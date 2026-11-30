@@ -1,19 +1,21 @@
 import 'dart:async';
+import 'package:church/core/styles/button_themes.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church/core/constants/strings.dart';
 import 'package:church/core/models/store/order_model.dart';
 import 'package:church/core/models/store/product_model.dart';
+import 'package:church/core/models/family_scope.dart';
 import 'package:church/core/models/user/user_model.dart';
 import 'package:church/core/repositories/order_repository.dart';
 import 'package:church/core/repositories/store_repository.dart';
 import 'package:church/core/services/cloudinary_upload_service.dart';
 import 'package:church/core/services/store_access_service.dart';
 import 'package:church/core/services/user_classes_service.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 import 'package:church/core/utils/userType_enum.dart';
 import 'package:church/shared/store_update_required_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 
 import '../../core/styles/colors.dart';
 
@@ -77,21 +79,18 @@ class _AdminDashboardState extends State<AdminDashboard>
   @override
   Widget build(BuildContext context) {
     if (_isCheckingAccess) {
-      return ThemedScaffold(
-        body: Center(child: CircularProgressIndicator(color: teal100)),
+      return StitchScaffold(
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
     if (!_accessAllowed) {
       return const StoreUpdateRequiredScreen();
     }
-    return ThemedScaffold(
-      appBar: AppBar(
-        backgroundColor: teal700,
-        title: Text('لوحة تحكم المعرض', style: TextStyle(color: teal100)),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: teal100),
-          onPressed: () => Navigator.pop(context),
-        ),
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'لوحة تحكم المعرض',
+        subtitle: 'المنتجات والطلبات',
+        icon: Icons.storefront_rounded,
         actions: [
           StreamBuilder<bool>(
             stream: _storeRepo.watchStoreAvailability(),
@@ -142,23 +141,19 @@ class _AdminDashboardState extends State<AdminDashboard>
             margin: EdgeInsets.all(16),
             padding: EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [teal700, teal500],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: Stitch.card,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: teal300.withValues(alpha: 0.3)),
+              border: Border.all(color: Stitch.gold.withValues(alpha: 0.45)),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 30,
-                  backgroundColor: teal100,
+                  backgroundColor: Stitch.gold.withValues(alpha: 0.2),
                   child: Icon(
                     Icons.admin_panel_settings,
                     size: 35,
-                    color: teal900,
+                    color: Stitch.gold,
                   ),
                 ),
                 SizedBox(width: 16),
@@ -169,7 +164,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                       Text(
                         widget.currentUser.fullName,
                         style: TextStyle(
-                          color: teal100,
+                          color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -177,7 +172,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                       SizedBox(height: 4),
                       Text(
                         widget.currentUser.userType.label,
-                        style: TextStyle(color: teal300, fontSize: 14),
+                        style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
                       ),
                     ],
                   ),
@@ -190,19 +185,23 @@ class _AdminDashboardState extends State<AdminDashboard>
           Container(
             margin: EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: teal700.withValues(alpha: 0.3),
+              color: Stitch.card,
               borderRadius: BorderRadius.circular(25),
             ),
             child: TabBar(
               controller: _tabController,
               indicator: BoxDecoration(
-                color: teal500,
+                color: Stitch.gold,
                 borderRadius: BorderRadius.circular(25),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
               dividerColor: Colors.transparent,
-              labelColor: teal100,
-              unselectedLabelColor: teal300,
+              labelColor: Stitch.ground,
+              unselectedLabelColor: Stitch.inkMuted,
+              labelStyle: const TextStyle(
+                fontFamily: 'Alexandria',
+                fontWeight: FontWeight.bold,
+              ),
               tabs: [
                 Tab(text: 'نظرة عامة'),
                 Tab(text: 'المنتجات'),
@@ -230,7 +229,7 @@ class _AdminDashboardState extends State<AdminDashboard>
   // ==================== OVERVIEW TAB ====================
   Widget _buildOverviewTab() {
     return StreamBuilder<List<OrderModel>>(
-      stream: _orderRepo.watchAllOrders(),
+      stream: ordersStreamFor(widget.currentUser, _orderRepo),
       builder: (context, ordersSnapshot) {
         return StreamBuilder<List<ProductModel>>(
           stream: _storeRepo.watchProductsForClasses(_allowedClasses),
@@ -354,7 +353,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                   Text(
                     'أحدث الطلبات',
                     style: TextStyle(
-                      color: teal100,
+                      color: Colors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -366,7 +365,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                         padding: EdgeInsets.all(32),
                         child: Text(
                           'لا توجد طلبات',
-                          style: TextStyle(color: teal300, fontSize: 16),
+                          style: TextStyle(color: Stitch.inkMuted, fontSize: 16),
                         ),
                       ),
                     )
@@ -390,7 +389,7 @@ class _AdminDashboardState extends State<AdminDashboard>
     return Container(
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: teal700.withValues(alpha: 0.3),
+        color: Stitch.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
@@ -402,7 +401,7 @@ class _AdminDashboardState extends State<AdminDashboard>
           Text(
             value,
             style: TextStyle(
-              color: teal100,
+              color: Colors.white,
               fontSize: 24,
               fontWeight: FontWeight.bold,
             ),
@@ -410,7 +409,7 @@ class _AdminDashboardState extends State<AdminDashboard>
           SizedBox(height: 4),
           Text(
             title,
-            style: TextStyle(color: teal300, fontSize: 12),
+            style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
             textAlign: TextAlign.center,
           ),
         ],
@@ -431,6 +430,7 @@ class _AdminDashboardState extends State<AdminDashboard>
   Widget _buildOrdersTab() {
     return _AdminOrdersTab(
       orderRepo: _orderRepo,
+      viewer: widget.currentUser,
       buildOrderCard: _buildOrderCard,
       allowedClasses: _allowedClasses,
     );
@@ -448,7 +448,7 @@ class _AdminDashboardState extends State<AdminDashboard>
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: teal700.withValues(alpha: 0.3),
+        color: Stitch.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: statusColor.withValues(alpha: 0.3)),
       ),
@@ -466,7 +466,7 @@ class _AdminDashboardState extends State<AdminDashboard>
         title: Text(
           order.userName,
           style: TextStyle(
-            color: teal100,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 16,
           ),
@@ -477,7 +477,7 @@ class _AdminDashboardState extends State<AdminDashboard>
             SizedBox(height: 4),
             Text(
               'المبلغ: \$${order.total.toStringAsFixed(2)}',
-              style: TextStyle(color: teal300, fontSize: 14),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
             ),
             SizedBox(height: 2),
             Row(
@@ -502,15 +502,15 @@ class _AdminDashboardState extends State<AdminDashboard>
                 SizedBox(width: 8),
                 Text(
                   _formatDate(order.createdAt),
-                  style: TextStyle(color: teal300, fontSize: 12),
+                  style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
                 ),
               ],
             ),
           ],
         ),
-        trailing: Icon(Icons.expand_more, color: teal100),
+        trailing: Icon(Icons.expand_more, color: Colors.white),
         children: [
-          Divider(color: teal300.withValues(alpha: 0.3)),
+          Divider(color: Colors.white.withValues(alpha: 0.12)),
           SizedBox(height: 8),
 
           // Order Details
@@ -548,7 +548,7 @@ class _AdminDashboardState extends State<AdminDashboard>
                   SizedBox(height: 6),
                   Text(
                     order.notes!,
-                    style: TextStyle(color: teal100, fontSize: 13),
+                    style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ],
               ),
@@ -560,7 +560,7 @@ class _AdminDashboardState extends State<AdminDashboard>
             child: Text(
               'المنتجات:',
               style: TextStyle(
-                color: teal100,
+                color: Colors.white,
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
               ),
@@ -577,13 +577,13 @@ class _AdminDashboardState extends State<AdminDashboard>
                   Expanded(
                     child: Text(
                       '${item.productTitle} x${item.quantity}',
-                      style: TextStyle(color: teal300, fontSize: 13),
+                      style: TextStyle(color: Stitch.inkMuted, fontSize: 13),
                     ),
                   ),
                   Text(
                     '${item.totalPrice.toStringAsFixed(0)} كوبون',
                     style: TextStyle(
-                      color: teal100,
+                      color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -593,7 +593,7 @@ class _AdminDashboardState extends State<AdminDashboard>
             ),
           ),
 
-          Divider(color: teal300.withValues(alpha: 0.3)),
+          Divider(color: Colors.white.withValues(alpha: 0.12)),
 
           // Order Summary
           _buildOrderDetailRow(
@@ -631,8 +631,8 @@ class _AdminDashboardState extends State<AdminDashboard>
                     icon: Icon(Icons.hourglass_empty, size: 18),
                     label: Text('معالجة'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: readableFilled(Colors.blue),
+                      foregroundColor: onColorFor(readableFilled(Colors.blue)),
                       padding: EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 8,
@@ -648,8 +648,8 @@ class _AdminDashboardState extends State<AdminDashboard>
                     icon: Icon(Icons.check_circle, size: 18),
                     label: Text('إكمال'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
+                      backgroundColor: readableFilled(Colors.green),
+                      foregroundColor: onColorFor(readableFilled(Colors.green)),
                       padding: EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 8,
@@ -661,8 +661,8 @@ class _AdminDashboardState extends State<AdminDashboard>
                   icon: Icon(Icons.edit, size: 18),
                   label: Text('تعديل'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: teal600,
-                    foregroundColor: Colors.white,
+                    backgroundColor: readableFilled(teal600),
+                    foregroundColor: onColorFor(readableFilled(teal600)),
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   ),
                 ),
@@ -671,8 +671,8 @@ class _AdminDashboardState extends State<AdminDashboard>
                   icon: Icon(Icons.cancel, size: 18),
                   label: Text('إلغاء'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: red500,
-                    foregroundColor: Colors.white,
+                    backgroundColor: readableFilled(red500),
+                    foregroundColor: onColorFor(readableFilled(red500)),
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   ),
                 ),
@@ -694,7 +694,7 @@ class _AdminDashboardState extends State<AdminDashboard>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: teal300, fontSize: 13)),
+          Text(label, style: TextStyle(color: Stitch.inkMuted, fontSize: 13)),
           Text(
             value,
             style: TextStyle(
@@ -716,10 +716,10 @@ class _AdminDashboardState extends State<AdminDashboard>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: teal700,
+        backgroundColor: Stitch.ground,
         title: Text(
           newStatus == OrderStatus.processing ? 'معالجة الطلب' : 'إكمال الطلب',
-          style: TextStyle(color: teal100),
+          style: TextStyle(color: Colors.white),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -727,27 +727,27 @@ class _AdminDashboardState extends State<AdminDashboard>
           children: [
             Text(
               'يمكنك إضافة ملاحظات للعميل (اختياري):',
-              style: TextStyle(color: teal300, fontSize: 14),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
             ),
             SizedBox(height: 12),
             TextField(
               controller: notesController,
-              style: TextStyle(color: teal100),
+              style: TextStyle(color: Colors.white),
               maxLines: 4,
               decoration: InputDecoration(
                 hintText:
                     'مثال: تم التجهيز وجاهز للاستلام من الكنيسة يوم الأحد',
                 hintStyle: TextStyle(
-                  color: teal300.withValues(alpha: 0.5),
+                  color: Stitch.inkMuted.withValues(alpha: 0.5),
                   fontSize: 12,
                 ),
                 labelText: 'الملاحظات',
-                labelStyle: TextStyle(color: teal300),
+                labelStyle: TextStyle(color: Stitch.inkMuted),
                 enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: teal300),
+                  borderSide: BorderSide(color: Stitch.inkMuted),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: teal100),
+                  borderSide: BorderSide(color: Colors.white),
                 ),
               ),
             ),
@@ -756,7 +756,7 @@ class _AdminDashboardState extends State<AdminDashboard>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('إلغاء', style: TextStyle(color: teal300)),
+            child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -770,10 +770,8 @@ class _AdminDashboardState extends State<AdminDashboard>
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: newStatus == OrderStatus.processing
-                  ? Colors.blue
-                  : Colors.green,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled((newStatus == OrderStatus.processing ? Colors.blue : Colors.green)),
+              foregroundColor: onColorFor(readableFilled((newStatus == OrderStatus.processing ? Colors.blue : Colors.green))),
             ),
             child: Text('تأكيد'),
           ),
@@ -792,7 +790,7 @@ class _AdminDashboardState extends State<AdminDashboard>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: teal700,
+        backgroundColor: Stitch.ground,
         title: Text(
           'إلغاء الطلب',
           style: TextStyle(color: red300, fontWeight: FontWeight.bold),
@@ -803,7 +801,7 @@ class _AdminDashboardState extends State<AdminDashboard>
           children: [
             Text(
               'هل أنت متأكد من إلغاء هذا الطلب؟',
-              style: TextStyle(color: teal300, fontSize: 16),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 16),
             ),
             SizedBox(height: 16),
 
@@ -838,26 +836,26 @@ class _AdminDashboardState extends State<AdminDashboard>
 
             Text(
               'يمكنك إضافة ملاحظات للعميل (اختياري):',
-              style: TextStyle(color: teal300, fontSize: 14),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
             ),
             SizedBox(height: 12),
             TextField(
               controller: notesController,
-              style: TextStyle(color: teal100),
+              style: TextStyle(color: Colors.white),
               maxLines: 3,
               decoration: InputDecoration(
                 hintText: 'مثال: تم إلغاء الطلب بسبب نفاد المخزون',
                 hintStyle: TextStyle(
-                  color: teal300.withValues(alpha: 0.5),
+                  color: Stitch.inkMuted.withValues(alpha: 0.5),
                   fontSize: 12,
                 ),
                 labelText: 'سبب الإلغاء',
-                labelStyle: TextStyle(color: teal300),
+                labelStyle: TextStyle(color: Stitch.inkMuted),
                 enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: teal300),
+                  borderSide: BorderSide(color: Stitch.inkMuted),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: teal100),
+                  borderSide: BorderSide(color: Colors.white),
                 ),
               ),
             ),
@@ -866,7 +864,7 @@ class _AdminDashboardState extends State<AdminDashboard>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('رجوع', style: TextStyle(color: teal300)),
+            child: Text('رجوع', style: TextStyle(color: Stitch.inkMuted)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -880,8 +878,8 @@ class _AdminDashboardState extends State<AdminDashboard>
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             child: Text('تأكيد الإلغاء'),
           ),
@@ -955,9 +953,9 @@ class _AdminDashboardState extends State<AdminDashboard>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.people_alt_outlined, size: 11, color: teal300),
+            Icon(Icons.people_alt_outlined, size: 11, color: Stitch.inkMuted),
             SizedBox(width: 3),
-            Text('الكل', style: TextStyle(color: teal300, fontSize: 10)),
+            Text('الكل', style: TextStyle(color: Stitch.inkMuted, fontSize: 10)),
           ],
         ),
       );
@@ -1057,7 +1055,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
   Widget build(BuildContext context) {
     if (widget.allowedClasses.isEmpty) {
       if (widget.classesLoading) {
-        return Center(child: CircularProgressIndicator(color: teal300));
+        return Center(child: CircularProgressIndicator(color: Stitch.inkMuted));
       }
       return Center(
         child: Padding(
@@ -1065,17 +1063,17 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.class_outlined, size: 64, color: teal300),
+              Icon(Icons.class_outlined, size: 64, color: Stitch.inkMuted),
               const SizedBox(height: 16),
               Text(
                 'لا توجد فصول متاحة بعد',
-                style: TextStyle(color: teal100, fontSize: 16),
+                style: TextStyle(color: Colors.white, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
                 'أضف مستخدمين لديهم فصول لتظهر هنا.',
-                style: TextStyle(color: teal300, fontSize: 13),
+                style: TextStyle(color: Stitch.inkMuted, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -1089,7 +1087,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             _allProducts.isEmpty) {
-          return Center(child: CircularProgressIndicator(color: teal100));
+          return Center(child: CircularProgressIndicator(color: Colors.white));
         }
         if (snapshot.hasError) {
           return Center(
@@ -1119,8 +1117,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                 icon: const Icon(Icons.add),
                 label: const Text('إضافة منتج جديد'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: teal500,
-                  foregroundColor: Colors.white,
+                  backgroundColor: readableFilled(teal500),
+                  foregroundColor: onColorFor(readableFilled(teal500)),
                   minimumSize: const Size(double.infinity, 48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -1134,16 +1132,16 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: TextField(
                 controller: _searchController,
-                style: TextStyle(color: teal100),
+                style: TextStyle(color: Colors.white),
                 // Only setState here — rebuilds THIS widget only, not the page
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
                   hintText: 'ابحث عن منتج...',
-                  hintStyle: TextStyle(color: teal300.withValues(alpha: 0.7)),
-                  prefixIcon: Icon(Icons.search, color: teal300),
+                  hintStyle: TextStyle(color: Stitch.inkMuted.withValues(alpha: 0.7)),
+                  prefixIcon: Icon(Icons.search, color: Stitch.inkMuted),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: Icon(Icons.clear, color: teal300),
+                          icon: Icon(Icons.clear, color: Stitch.inkMuted),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
@@ -1151,16 +1149,16 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                         )
                       : null,
                   filled: true,
-                  fillColor: teal700.withValues(alpha: 0.3),
+                  fillColor: Stitch.card,
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                      color: teal300.withValues(alpha: 0.4),
+                      color: Stitch.inkMuted.withValues(alpha: 0.4),
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: teal300),
+                    borderSide: BorderSide(color: Stitch.inkMuted),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -1188,7 +1186,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                         selected: _selectedCategory == null,
                         onSelected: (_) =>
                             setState(() => _selectedCategory = null),
-                        backgroundColor: teal700.withValues(alpha: 0.3),
+                        backgroundColor: Stitch.card,
                         selectedColor: teal500,
                         labelStyle: TextStyle(
                           color: _selectedCategory == null
@@ -1216,7 +1214,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                           onSelected: (_) => setState(
                             () => _selectedCategory = isSelected ? null : cat,
                           ),
-                          backgroundColor: teal700.withValues(alpha: 0.3),
+                          backgroundColor: Stitch.card,
                           selectedColor: teal500,
                           labelStyle: TextStyle(
                             color: isSelected ? Colors.white : teal100,
@@ -1260,7 +1258,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                   const SizedBox(width: 8),
                   Text(
                     '${filtered.length} منتج',
-                    style: TextStyle(color: teal300, fontSize: 13),
+                    style: TextStyle(color: Stitch.inkMuted, fontSize: 13),
                   ),
                 ],
               ),
@@ -1273,11 +1271,11 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.search_off, size: 64, color: teal300),
+                          Icon(Icons.search_off, size: 64, color: Stitch.inkMuted),
                           const SizedBox(height: 12),
                           Text(
                             'لا توجد منتجات مطابقة',
-                            style: TextStyle(color: teal300, fontSize: 16),
+                            style: TextStyle(color: Stitch.inkMuted, fontSize: 16),
                           ),
                         ],
                       ),
@@ -1305,10 +1303,10 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
         decoration: BoxDecoration(
           color: isSelected
               ? teal500.withValues(alpha: 0.25)
-              : teal700.withValues(alpha: 0.2),
+              : Stitch.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? teal500 : teal300.withValues(alpha: 0.3),
+            color: isSelected ? teal500 : Colors.white.withValues(alpha: 0.12),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -1372,12 +1370,12 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.class_outlined, size: 11, color: teal300),
+                Icon(Icons.class_outlined, size: 11, color: Stitch.inkMuted),
                 const SizedBox(width: 3),
                 Text(
                   className,
                   style: TextStyle(
-                    color: teal300,
+                    color: Stitch.inkMuted,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1397,7 +1395,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             child: Text(
               '+$remaining',
               style: TextStyle(
-                color: teal300,
+                color: Stitch.inkMuted,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -1412,11 +1410,11 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: teal700.withValues(alpha: 0.3),
+        color: Stitch.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: product.isActive
-              ? teal300.withValues(alpha: 0.3)
+              ? Colors.white.withValues(alpha: 0.12)
               : red300.withValues(alpha: 0.3),
         ),
       ),
@@ -1439,7 +1437,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: teal100,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -1448,7 +1446,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                     width: 60,
                     height: 60,
                     color: teal500.withValues(alpha: 0.2),
-                    child: Icon(Icons.broken_image, color: teal300),
+                    child: Icon(Icons.broken_image, color: Stitch.inkMuted),
                   ),
                 ),
               )
@@ -1459,12 +1457,12 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                   color: teal500.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.image, color: teal300),
+                child: Icon(Icons.image, color: Stitch.inkMuted),
               ),
         title: Text(
           product.title,
           style: TextStyle(
-            color: teal100,
+            color: Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 16,
           ),
@@ -1484,13 +1482,13 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: teal700.withValues(alpha: 0.4),
+                      color: Stitch.card,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: teal300.withValues(alpha: 0.3)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                     ),
                     child: Text(
                       product.category!,
-                      style: TextStyle(color: teal300, fontSize: 10),
+                      style: TextStyle(color: Stitch.inkMuted, fontSize: 10),
                     ),
                   ),
                 ],
@@ -1499,7 +1497,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             const SizedBox(height: 4),
             Text(
               'السعر: \$${product.price.toStringAsFixed(2)}',
-              style: TextStyle(color: teal300, fontSize: 14),
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 14),
             ),
             Text(
               'المخزون: ${product.stock}',
@@ -1540,16 +1538,16 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
               ),
             const SizedBox(width: 8),
             PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert, color: teal100),
+              icon: Icon(Icons.more_vert, color: Colors.white),
               color: teal700,
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'edit',
                   child: Row(
                     children: [
-                      Icon(Icons.edit, color: teal100, size: 20),
+                      Icon(Icons.edit, color: Colors.white, size: 20),
                       const SizedBox(width: 8),
-                      Text('تعديل', style: TextStyle(color: teal100)),
+                      Text('تعديل', style: TextStyle(color: Colors.white)),
                     ],
                   ),
                 ),
@@ -1561,13 +1559,13 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                         product.isActive
                             ? Icons.visibility_off
                             : Icons.visibility,
-                        color: teal100,
+                        color: Colors.white,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         product.isActive ? 'إخفاء' : 'إظهار',
-                        style: TextStyle(color: teal100),
+                        style: TextStyle(color: Colors.white),
                       ),
                     ],
                   ),
@@ -1616,7 +1614,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
         children: [
           Text(
             'الفصول التي يظهر بها المنتج',
-            style: TextStyle(color: teal300, fontSize: 12),
+            style: TextStyle(color: Stitch.inkMuted, fontSize: 12),
           ),
           const SizedBox(height: 4),
           ...widget.allowedClasses.map((className) {
@@ -1628,7 +1626,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
               activeColor: teal500,
               checkColor: Colors.white,
               value: isSelected,
-              title: Text(className, style: TextStyle(color: teal100)),
+              title: Text(className, style: TextStyle(color: Colors.white)),
               onChanged: (checked) {
                 final updated = Set<String>.from(selectedClasses);
                 if (checked == true) {
@@ -1647,9 +1645,9 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
   InputDecoration _fieldDecoration(String label) => InputDecoration(
     labelText: label,
-    labelStyle: TextStyle(color: teal300),
-    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: teal300)),
-    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: teal100)),
+    labelStyle: TextStyle(color: Stitch.inkMuted),
+    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Stitch.inkMuted)),
+    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white)),
   );
 
   Future<String?> _pickAndUploadProductImage() async {
@@ -1680,15 +1678,15 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
-            backgroundColor: teal700,
-            title: Text('إضافة منتج جديد', style: TextStyle(color: teal100)),
+            backgroundColor: Stitch.ground,
+            title: Text('إضافة منتج جديد', style: TextStyle(color: Colors.white)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: titleCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('اسم المنتج'),
                   ),
                   const SizedBox(height: 12),
@@ -1703,41 +1701,41 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: descCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     maxLines: 3,
                     decoration: _fieldDecoration('الوصف'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: priceCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('السعر'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: stockCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('الكمية المتوفرة'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: discountCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('نسبة الخصم (اختياري)'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: categoryCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('الفئة'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: imageCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('رابط الصورة'),
                   ),
                   const SizedBox(height: 10),
@@ -1766,8 +1764,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                       ),
                       icon: const Icon(Icons.cloud_upload_outlined),
                       label: Text(
@@ -1804,12 +1802,12 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: Text('إلغاء', style: TextStyle(color: teal300)),
+                child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: teal500,
-                  foregroundColor: Colors.white,
+                  backgroundColor: readableFilled(teal500),
+                  foregroundColor: onColorFor(readableFilled(teal500)),
                 ),
                 onPressed: isUploadingImage
                     ? null
@@ -1920,15 +1918,15 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
-            backgroundColor: teal700,
-            title: Text('تعديل المنتج', style: TextStyle(color: teal100)),
+            backgroundColor: Stitch.ground,
+            title: Text('تعديل المنتج', style: TextStyle(color: Colors.white)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: titleCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('اسم المنتج'),
                   ),
                   const SizedBox(height: 12),
@@ -1943,41 +1941,41 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: descCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     maxLines: 3,
                     decoration: _fieldDecoration('الوصف'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: priceCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('السعر'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: stockCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('الكمية المتوفرة'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: discountCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     keyboardType: TextInputType.number,
                     decoration: _fieldDecoration('نسبة الخصم (اختياري)'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: categoryCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('الفئة'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: imageCtrl,
-                    style: TextStyle(color: teal100),
+                    style: TextStyle(color: Colors.white),
                     decoration: _fieldDecoration('رابط الصورة'),
                   ),
                   const SizedBox(height: 10),
@@ -2006,8 +2004,8 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: teal500,
-                        foregroundColor: Colors.white,
+                        backgroundColor: readableFilled(teal500),
+                        foregroundColor: onColorFor(readableFilled(teal500)),
                       ),
                       icon: const Icon(Icons.cloud_upload_outlined),
                       label: Text(
@@ -2044,12 +2042,12 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: Text('إلغاء', style: TextStyle(color: teal300)),
+                child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: teal500,
-                  foregroundColor: Colors.white,
+                  backgroundColor: readableFilled(teal500),
+                  foregroundColor: onColorFor(readableFilled(teal500)),
                 ),
                 onPressed: isUploadingImage
                     ? null
@@ -2138,21 +2136,21 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: teal700,
-        title: Text('تأكيد الحذف', style: TextStyle(color: teal100)),
+        backgroundColor: Stitch.ground,
+        title: Text('تأكيد الحذف', style: TextStyle(color: Colors.white)),
         content: Text(
           'هل أنت متأكد من حذف "${product.title}"؟',
-          style: TextStyle(color: teal300),
+          style: TextStyle(color: Stitch.inkMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('إلغاء', style: TextStyle(color: teal300)),
+            child: Text('إلغاء', style: TextStyle(color: Stitch.inkMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('حذف'),
@@ -2189,6 +2187,7 @@ class _AdminProductsTabState extends State<_AdminProductsTab> {
 // =====================================================================
 class _AdminOrdersTab extends StatefulWidget {
   final OrderRepository orderRepo;
+  final UserModel viewer;
   final Widget Function(OrderModel order) buildOrderCard;
 
   /// Every class in the system (store management is not scoped per admin).
@@ -2197,6 +2196,7 @@ class _AdminOrdersTab extends StatefulWidget {
 
   const _AdminOrdersTab({
     required this.orderRepo,
+    required this.viewer,
     required this.buildOrderCard,
     required this.allowedClasses,
   });
@@ -2210,6 +2210,10 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
   String? _selectedGender;
   List<OrderModel> _allOrders = [];
 
+  /// Servants only see their own family, so the gender filter is hidden.
+  late final FamilyScope? _scope = FamilyScope.restrictionFor(widget.viewer);
+  bool get _isServantView => _scope != null;
+
   List<OrderModel> get _filtered => _allOrders.where((o) {
     // Class scope: only orders whose buyer's class is one this admin manages.
     // Orders created before class stamping have no `userClass` and are hidden
@@ -2220,7 +2224,7 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
         !widget.allowedClasses.contains(orderClass)) {
       return false;
     }
-    if (_selectedGender == null) return true;
+    if (_isServantView || _selectedGender == null) return true;
     final g = o.metadata?['userGender'] as String?;
     return g == _selectedGender;
   }).toList();
@@ -2228,11 +2232,11 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<OrderModel>>(
-      stream: widget.orderRepo.watchAllOrders(),
+      stream: ordersStreamFor(widget.viewer, widget.orderRepo),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             _allOrders.isEmpty) {
-          return Center(child: CircularProgressIndicator(color: teal100));
+          return Center(child: CircularProgressIndicator(color: Colors.white));
         }
         if (snapshot.hasError) {
           return Center(
@@ -2246,6 +2250,16 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
 
         final filtered = _filtered;
 
+        final scope = _scope;
+        if (scope != null && !scope.isComplete) {
+          return Center(
+            child: Text(
+              'بيانات أسرتك غير مكتملة',
+              style: TextStyle(color: Stitch.inkMuted, fontSize: 18),
+            ),
+          );
+        }
+
         return Column(
           children: [
             // ── Gender filter bar ──
@@ -2253,20 +2267,27 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(
                 children: [
-                  Text(
-                    'فلترة:',
-                    style: TextStyle(color: teal300, fontSize: 13),
-                  ),
-                  const SizedBox(width: 10),
-                  _genderChip(null, 'الكل', Icons.people_alt_outlined, teal500),
-                  const SizedBox(width: 8),
-                  _genderChip('M', 'ذكر', Icons.male, Colors.blue),
-                  const SizedBox(width: 8),
-                  _genderChip('F', 'أنثى', Icons.female, Colors.pink),
+                  if (!_isServantView) ...[
+                    Text(
+                      'فلترة:',
+                      style: TextStyle(color: Stitch.inkMuted, fontSize: 13),
+                    ),
+                    const SizedBox(width: 10),
+                    _genderChip(
+                      null,
+                      'الكل',
+                      Icons.people_alt_outlined,
+                      teal500,
+                    ),
+                    const SizedBox(width: 8),
+                    _genderChip('M', 'ذكر', Icons.male, Colors.blue),
+                    const SizedBox(width: 8),
+                    _genderChip('F', 'أنثى', Icons.female, Colors.pink),
+                  ],
                   const Spacer(),
                   Text(
                     '${filtered.length} طلب',
-                    style: TextStyle(color: teal300, fontSize: 13),
+                    style: TextStyle(color: Stitch.inkMuted, fontSize: 13),
                   ),
                 ],
               ),
@@ -2311,12 +2332,12 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
                           Icon(
                             Icons.shopping_cart_outlined,
                             size: 80,
-                            color: teal300,
+                            color: Stitch.inkMuted,
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'لا توجد طلبات',
-                            style: TextStyle(color: teal300, fontSize: 18),
+                            style: TextStyle(color: Stitch.inkMuted, fontSize: 18),
                           ),
                         ],
                       ),
@@ -2358,8 +2379,8 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: red500,
-              foregroundColor: Colors.white,
+              backgroundColor: readableFilled(red500),
+              foregroundColor: onColorFor(readableFilled(red500)),
             ),
             child: const Text(
               'إلغاء الكل',
@@ -2419,10 +2440,10 @@ class _AdminOrdersTabState extends State<_AdminOrdersTab> {
         decoration: BoxDecoration(
           color: isSelected
               ? color.withValues(alpha: 0.25)
-              : teal700.withValues(alpha: 0.2),
+              : Stitch.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? color : teal300.withValues(alpha: 0.3),
+            color: isSelected ? color : Colors.white.withValues(alpha: 0.12),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -2565,7 +2586,7 @@ class _EditOrderSheetState extends State<_EditOrderSheet> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: teal300.withValues(alpha: 0.5),
+                    color: Stitch.inkMuted.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2593,7 +2614,7 @@ class _EditOrderSheetState extends State<_EditOrderSheet> {
                           child: Text(
                             'لا توجد أصناف. ألغِ الطلب بدلاً من تركه فارغاً.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: teal300),
+                            style: TextStyle(color: Stitch.inkMuted),
                           ),
                         )
                       : ListView.separated(
@@ -2634,7 +2655,7 @@ class _EditOrderSheetState extends State<_EditOrderSheet> {
                                         Text(
                                           '${it.discountedPrice.toStringAsFixed(0)} كوبون / قطعة',
                                           style: TextStyle(
-                                            color: teal300,
+                                            color: Stitch.inkMuted,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -2689,7 +2710,7 @@ class _EditOrderSheetState extends State<_EditOrderSheet> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('الإجمالي الجديد',
-                              style: TextStyle(color: teal300, fontSize: 13)),
+                              style: TextStyle(color: Stitch.inkMuted, fontSize: 13)),
                           Text(
                             '$_newPoints كوبون',
                             style: const TextStyle(
@@ -2712,7 +2733,7 @@ class _EditOrderSheetState extends State<_EditOrderSheet> {
                                     ? 'يُرد للمخدوم'
                                     : 'يُخصم من المخدوم',
                                 style:
-                                    TextStyle(color: teal300, fontSize: 13),
+                                    TextStyle(color: Stitch.inkMuted, fontSize: 13),
                               ),
                               Text(
                                 '${_delta.abs()} كوبون',

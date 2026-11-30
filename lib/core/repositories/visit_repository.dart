@@ -101,6 +101,26 @@ class VisitRepository {
     }
   }
 
+  /// Visits of one family in [from, toExclusive). `date` is a Timestamp.
+  Future<List<VisitModel>> getFamilyVisits(
+    FamilyScope scope,
+    DateTime from,
+    DateTime toExclusive,
+  ) async {
+    try {
+      final snap = await _col
+          .inFamily(scope)
+          .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+          .where('date', isLessThan: Timestamp.fromDate(toExclusive))
+          .get();
+      return snap.docs
+          .map((d) => VisitModel.fromMap(d.data(), id: d.id))
+          .toList();
+    } catch (e) {
+      throw Exception('Error fetching family visits: $e');
+    }
+  }
+
   /// Get all visits (future)
   Future<List<VisitModel>> getAllVisitsFuture() async {
     try {

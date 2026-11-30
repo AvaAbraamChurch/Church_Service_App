@@ -1,10 +1,10 @@
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/user/user_model.dart';
 import '../../core/repositories/group_chat_repository.dart';
 import '../../core/repositories/users_reopsitory.dart';
 import '../../core/styles/colors.dart';
-import '../../core/styles/themeScaffold.dart';
 import '../../core/utils/gender_enum.dart';
 import '../../core/utils/userType_enum.dart';
 import '../../shared/avatar_display_widget.dart';
@@ -89,9 +89,10 @@ class _AddGroupMembersScreenState extends State<AddGroupMembersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: AppBar(
-        backgroundColor: teal900,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

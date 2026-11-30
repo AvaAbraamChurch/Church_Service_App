@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:church/core/styles/button_themes.dart';
 import 'package:flutter/material.dart';
 
 // Export shared widgets
@@ -354,6 +355,7 @@ Widget customTextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
       backgroundColor: bgColor,
+      foregroundColor: readableOn(bgColor, textColor),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
       ),
@@ -362,7 +364,7 @@ Widget customTextButton(
     child: Text(
       text,
       style: TextStyle(
-        color: textColor,
+        color: readableOn(bgColor, textColor),
         fontSize: textSize,
       ),
     ),
@@ -394,6 +396,7 @@ class CustomButton extends StatelessWidget {
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: bgColor,
+        foregroundColor: readableOn(bgColor, textColor),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
         ),
@@ -402,7 +405,7 @@ class CustomButton extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: textColor,
+          color: readableOn(bgColor, textColor),
           fontSize: textSize,
         ),
       ),

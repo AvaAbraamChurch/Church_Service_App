@@ -35,9 +35,12 @@ class FamilyScope {
       );
 
   /// The scope a [viewer] is restricted to, or null when unrestricted.
-  /// Only servants are restricted to their own family.
+  /// Only servants are restricted to their own family; an admin servant is
+  /// treated like a priest (unrestricted).
   static FamilyScope? restrictionFor(UserModel viewer) =>
-      viewer.userType == UserType.servant ? FamilyScope.ofUser(viewer) : null;
+      viewer.userType == UserType.servant && !viewer.isAdmin
+          ? FamilyScope.ofUser(viewer)
+          : null;
 
   bool get isComplete => userClass.isNotEmpty && userGender.isNotEmpty;
 

@@ -11,6 +11,7 @@ UserModel _user({
   UserType type = UserType.servant,
   String userClass = 'X',
   Gender gender = Gender.male,
+  bool isAdmin = false,
 }) {
   return UserModel(
     id: 'u1',
@@ -22,6 +23,7 @@ UserModel _user({
     gender: gender,
     userClass: userClass,
     serviceType: ServiceType.values.first,
+    isAdmin: isAdmin,
   );
 }
 
@@ -106,6 +108,10 @@ void main() {
           FamilyScope.restrictionFor(_user(type: UserType.superServant)),
           isNull);
       expect(FamilyScope.restrictionFor(_user(type: UserType.child)), isNull);
+      expect(
+          FamilyScope.restrictionFor(
+              _user(type: UserType.servant, isAdmin: true)),
+          isNull);
     });
 
     test('isComplete false when class empty', () {

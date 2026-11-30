@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:church/core/repositories/attendance_defaults_repository.dart';
 import 'package:church/core/styles/colors.dart';
-import 'package:church/core/styles/themeScaffold.dart';
 
 /// Admin page for managing default attendance points
 class AttendanceDefaultsPage extends StatefulWidget {
@@ -103,7 +103,7 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Stitch.card,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -137,7 +137,7 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'Alexandria',
-                      color: teal700
+                      color: Stitch.aqua
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -145,7 +145,7 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey[600],
+                      color: Stitch.inkMuted,
                       fontFamily: 'Alexandria',
                     ),
                   ),
@@ -159,14 +159,16 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
                 controller: controller,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
+                cursorColor: Stitch.gold,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'Alexandria',
+                  color: Stitch.gold,
                 ),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.grey[100],
+                  fillColor: Colors.white.withValues(alpha: 0.08),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -192,82 +194,11 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ThemedScaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [teal900, teal700, teal500],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: teal900.withValues(alpha: 0.3),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.stars_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'النقاط الافتراضية للحضور',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                                fontFamily: 'Alexandria',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'تعيين قيم النقاط للحضور',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13,
-                            fontFamily: 'Alexandria',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return StitchScaffold(
+      appBar: StitchPageHeader(
+        title: 'النقاط الافتراضية للحضور',
+        subtitle: 'تعيين قيم النقاط للحضور',
+        icon: Icons.stars_rounded,
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -290,7 +221,7 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.info_outline, color: teal700, size: 24),
+                          Icon(Icons.info_outline, color: Stitch.aqua, size: 24),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -347,6 +278,7 @@ class _AttendanceDefaultsPageState extends State<AttendanceDefaultsPage> {
                       onPressed: _saving ? null : _save,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: teal700,
+                        foregroundColor: onColorFor(teal700),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),

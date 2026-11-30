@@ -1,5 +1,6 @@
 import 'package:church/core/utils/gender_enum.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/messages/group_chat_model.dart';
@@ -7,7 +8,6 @@ import '../../core/models/user/user_model.dart';
 import '../../core/repositories/group_chat_repository.dart';
 import '../../core/repositories/users_reopsitory.dart';
 import '../../core/styles/colors.dart';
-import '../../core/styles/themeScaffold.dart';
 import '../../core/utils/userType_enum.dart';
 import '../../shared/avatar_display_widget.dart';
 import 'group_chat_screen.dart';
@@ -44,7 +44,7 @@ class _CreateGroupChatScreenState extends State<CreateGroupChatScreen> {
   Widget build(BuildContext context) {
     final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
 
-    return ThemedScaffold(
+    return StitchScaffold(
       appBar: _buildAppBar(),
       body: Column(
         children: [
@@ -143,19 +143,8 @@ class _CreateGroupChatScreenState extends State<CreateGroupChatScreen> {
     return PreferredSize(
       preferredSize: const Size.fromHeight(70),
       child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [teal700.withValues(alpha: 0.9), teal900.withValues(alpha: 0.9)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0x14FFFFFF))),
         ),
         child: SafeArea(
           child: Padding(
