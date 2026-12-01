@@ -264,7 +264,10 @@ class OrderRepository {
       orderData['updatedAt'] = FieldValue.serverTimestamp();
 
       final docRef = await _ordersCollection.add(orderData);
-      EventNotifier.instance.fire(NotifyEvent.orderCreated, 'orders/${docRef.id}');
+      EventNotifier.instance.fire(
+        NotifyEvent.orderCreated,
+        'orders/${docRef.id}',
+      );
       return docRef.id;
     } catch (e) {
       throw Exception('Failed to create order: $e');
@@ -298,8 +301,10 @@ class OrderRepository {
       throw Exception('لا يمكن ترك الطلب بدون أصناف. ألغِ الطلب بدلاً من ذلك.');
     }
 
-    final newSubtotal =
-        newItems.fold<double>(0, (s, i) => s + i.price * i.quantity);
+    final newSubtotal = newItems.fold<double>(
+      0,
+      (s, i) => s + i.price * i.quantity,
+    );
     final newTotal = newItems.fold<double>(0, (s, i) => s + i.totalPrice);
     final newDiscount = newSubtotal - newTotal;
     final newPointsCost = newTotal.round();
@@ -341,7 +346,7 @@ class OrderRepository {
       if (paidWithPoints && userDoc != null && userDoc.exists && delta != 0) {
         final current =
             (userDoc.data() as Map<String, dynamic>)['couponPoints'] as int? ??
-                0;
+            0;
         previousBalance = current;
         var updated = current + delta;
         if (updated < 0) updated = 0;
@@ -383,8 +388,8 @@ class OrderRepository {
         tx.set(trxRef, {
           'userId': userId,
           ...FamilyScope.fromUserData(
-                  userDoc!.data() as Map<String, dynamic>)
-              .stampFields,
+            userDoc!.data() as Map<String, dynamic>,
+          ).stampFields,
           'orderId': order.id,
           'points': delta.abs(),
           'type': delta > 0 ? 'REFUND' : 'CHARGE',
@@ -412,9 +417,18 @@ class OrderRepository {
 
       final orderData = orderDoc.data() as Map<String, dynamic>;
       final metadata = orderData['metadata'] as Map<String, dynamic>?;
-      final paidWithPoints = metadata?['paidWithPoints'] as bool? ?? false;
-      final pointsDeducted = metadata?['pointsDeducted'] as int? ?? 0;
       final userId = orderData['userId'] as String?;
+      final cancelling =
+          status == OrderStatus.cancelled || status == OrderStatus.refunded;
+      // Refund / restock only what really happened. Before place-order,
+      // checkouts marked orders paidWithPoints even when the deduction and
+      // stock writes were silently denied by the rules.
+      final charged = cancelling && metadata?['paidWithPoints'] == true
+          ? await _hasDeduction(orderId, metadata!)
+          : false;
+      final stockTaken = charged || metadata?['placedBy'] == 'place-order';
+      final paidWithPoints = charged;
+      final pointsDeducted = metadata?['pointsDeducted'] as int? ?? 0;
 
       final updateData = {
         'status': status.code,
@@ -492,7 +506,7 @@ class OrderRepository {
             }
 
             // Restore stock for order items
-            if (items != null && items.isNotEmpty) {
+            if (stockTaken && items != null && items.isNotEmpty) {
               for (final item in items) {
                 final productId = item['productId'] as String?;
                 final qty = (item['quantity'] as num?)?.toInt() ?? 0;
@@ -559,7 +573,7 @@ class OrderRepository {
               }
             }
 
-            if (items != null && items.isNotEmpty) {
+            if (stockTaken && items != null && items.isNotEmpty) {
               for (final item in items) {
                 final productId = item['productId'] as String?;
                 final qty = (item['quantity'] as num?)?.toInt() ?? 0;
@@ -589,6 +603,32 @@ class OrderRepository {
       EventNotifier.instance.fire(NotifyEvent.orderStatus, 'orders/$orderId');
     } catch (e) {
       throw Exception('Failed to update order status: $e');
+    }
+  }
+
+  /// Whether coupons were really taken for [orderId] (a DEDUCTION record
+  /// exists). The family stamp filters let a family servant's query pass
+  /// the pointsTransactions rules.
+  Future<bool> _hasDeduction(
+    String orderId,
+    Map<String, dynamic> metadata,
+  ) async {
+    try {
+      Query q = _firestore
+          .collection('pointsTransactions')
+          .where('orderId', isEqualTo: orderId)
+          .where('type', isEqualTo: 'DEDUCTION');
+      final cls = metadata['userClass'];
+      final gender = metadata['userGender'];
+      if (cls is String && cls.isNotEmpty)
+        q = q.where('userClass', isEqualTo: cls);
+      if (gender is String && gender.isNotEmpty) {
+        q = q.where('userGender', isEqualTo: gender);
+      }
+      return (await q.limit(1).get()).docs.isNotEmpty;
+    } catch (e) {
+      // Can't tell: trust only orders the server placed (always charged).
+      return metadata['placedBy'] == 'place-order';
     }
   }
 

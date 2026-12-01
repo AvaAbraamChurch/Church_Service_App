@@ -1,17 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:church/core/styles/button_themes.dart';
-import 'package:church/core/models/family_scope.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:church/modules/Home/stitch_widgets.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/models/store/order_model.dart';
 import '../../core/providers/cart_provider.dart';
-import '../../core/repositories/order_repository.dart';
-import '../../core/repositories/store_repository.dart';
-import '../../core/services/coupon_points_service.dart';
+import '../../core/services/event_notifier.dart';
+import '../../core/services/place_order_service.dart';
 import '../../core/styles/colors.dart';
 import '../../core/utils/userType_enum.dart';
 
@@ -24,12 +21,10 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen>
     with SingleTickerProviderStateMixin {
-  static const int _childMonthlyPurchaseLimit = 2;
+  // Monthly limit (2 items for children) is enforced by place-order.
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
-  final OrderRepository _orderRepo = OrderRepository();
-  final StoreRepository _storeRepo = StoreRepository();
-  final CouponPointsService _pointsService = CouponPointsService();
+  final PlaceOrderService _placeOrder = PlaceOrderService();
   bool _isProcessingOrder = false;
 
   // Form controllers for checkout
@@ -171,121 +166,23 @@ class _CartScreenState extends State<CartScreen>
     setProcessing(true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        _showSnackBar('يرجى تسجيل الدخول أولاً');
-        setProcessing(false);
-        return;
-      }
-
-      // Get user data
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      final userData = userDoc.data() as Map<String, dynamic>;
-
-      // Calculate totals
-      final subtotal = cart.subtotal;
-      final discount = cart.discount;
-      final total = cart.total;
-
-      // For child users: Check if they have enough points to pay
-      if (_isChild) {
-        final purchasedItemsThisMonth = await _orderRepo
-            .getUserPurchasedItemCountForCurrentMonth(user.uid);
-        final requestedItems = cart.totalQuantity;
-        final totalItemsAfterCheckout =
-            purchasedItemsThisMonth + requestedItems;
-
-        if (totalItemsAfterCheckout > _childMonthlyPurchaseLimit) {
-          final remaining =
-              (_childMonthlyPurchaseLimit - purchasedItemsThisMonth).clamp(
-                0,
-                _childMonthlyPurchaseLimit,
-              );
-          setProcessing(false);
-          _showSnackBar(
-            remaining == 0
-                ? 'لقد وصلت للحد الشهري (قطعتان). يمكنك الشراء مرة أخرى الشهر القادم.'
-                : 'يمكنك شراء $remaining قطعة فقط هذا الشهر.',
-          );
-          return;
-        }
-
-        final requiredPoints = total.ceil(); // Points needed = order total
-        if (_availablePoints < requiredPoints) {
-          setProcessing(false);
-          _showSnackBar(
-            'ليس لديك نقاط كافية. تحتاج إلى $requiredPoints نقطة ولديك $_availablePoints نقطة',
-          );
-          return;
-        }
-      }
-
-      // Create order items
-      final orderItems = cart.getCartItems().map((cartItem) {
-        return OrderItem(
-          productId: cartItem.product.id,
-          productTitle: cartItem.product.title,
-          productImageUrl: cartItem.product.imageUrls.isNotEmpty
-              ? cartItem.product.imageUrls.first
-              : null,
-          price: cartItem.product.price,
-          discountedPrice: cartItem.discountedPrice,
-          quantity: cartItem.quantity,
-          discount: cartItem.discount,
-        );
-      }).toList();
-
-      // Create order
-      final order = OrderModel(
-        id: '', // Will be set by Firestore
-        userId: user.uid,
-        userName: userData['fullName'] ?? user.displayName ?? 'مستخدم',
-        userPhone: userData['phoneNumber'] ?? '',
-        items: orderItems,
-        subtotal: subtotal,
-        discount: discount,
-        total: total,
-        status: OrderStatus.pending,
-        notes: _notesController.text.isEmpty ? null : _notesController.text,
-        createdAt: DateTime.now(),
-        metadata: {
-          // Stamp the buyer's canonical family (trimmed class, 'M'/'F') so
-          // servants see (and the rules let them manage) their family's
-          // orders without a per-order user lookup.
-          ...FamilyScope.fromUserData(userData).stampFields,
-          if (_isChild) 'paidWithPoints': true,
-          if (_isChild) 'pointsDeducted': total.ceil(),
-        },
+      // The server prices the cart from the products, checks stock, the
+      // monthly limit and the child's coupons, then creates the order,
+      // deducts the coupons and lowers stock — all in one transaction.
+      // (The Firestore rules don't allow a buyer to do those writes.)
+      final result = await _placeOrder.placeOrder(
+        [
+          for (final item in cart.getCartItems())
+            PlaceOrderLine(item.product.id, item.quantity),
+        ],
+        notes: _notesController.text,
       );
-
-      // Save order to Firestore. This is the POINT OF NO RETURN: once the
-      // order exists we never reset the guard in a way that would let the
-      // child resubmit the same cart and create a duplicate.
-      final orderId = await _orderRepo.createOrder(order);
-
-      // Post-order side effects. If any of these hiccup (e.g. a flaky
-      // network), the order already exists — so we log it and still finish
-      // successfully rather than surfacing a failure that invites a re-tap
-      // and a duplicate order.
-      try {
-        if (_isChild) {
-          await _pointsService.deductPoints(
-            user.uid,
-            total.ceil(),
-            orderId: orderId,
-          );
-        }
-        for (var cartItem in cart.getCartItems()) {
-          await _storeRepo.decreaseStock(
-            cartItem.product.id,
-            cartItem.quantity,
-          );
-        }
-      } catch (e) {
-        debugPrint('Post-order step failed for order $orderId: $e');
+      EventNotifier.instance.fire(
+        NotifyEvent.orderCreated,
+        'orders/${result.orderId}',
+      );
+      if (result.newBalance != null && mounted) {
+        setState(() => _availablePoints = result.newBalance!);
       }
 
       // Clear the cart so the same items can't be submitted again.
@@ -293,12 +190,13 @@ class _CartScreenState extends State<CartScreen>
 
       if (!mounted) return;
       Navigator.pop(context); // Close checkout sheet
-      // Order is done; release the guard so future (new) orders work.
-      if (mounted) setState(() => _isProcessingOrder = false);
-      _showSuccessDialog(orderId);
+      setState(() => _isProcessingOrder = false);
+      _showSuccessDialog(result.orderId);
+    } on PlaceOrderException catch (e) {
+      // Nothing was written: the server refused (or never got) the order.
+      setProcessing(false);
+      _showSnackBar(e.message);
     } catch (e) {
-      // Failure occurred BEFORE the order was created — safe to let the
-      // child try again.
       setProcessing(false);
       _showSnackBar('فشل في إنشاء الطلب: ${e.toString()}');
     }

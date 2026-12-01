@@ -96,6 +96,17 @@ describe('home + hymn recitation rules', () => {
       });
       await assertFails(setDoc(doc(db('c1'), 'hymnRecitations', 'h1_c1'), rec('c1', 'X')));
     });
+    it('re-sends after the servant asked for another try', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'hymnRecitations', 'h1_c1'), {
+          ...rec('c1', 'X'), status: 'needsWork', servantNote: 'revision',
+          reviewedBy: 'sv1', createdAt: new Date(), reviewedAt: new Date(),
+        });
+      });
+      await assertSucceeds(getDoc(doc(db('c1'), 'hymnRecitations', 'h1_c1')));
+      await assertSucceeds(setDoc(doc(db('c1'), 'hymnRecitations', 'h1_c1'),
+        rec('c1', 'X', { audioUrl: 'https://res.cloudinary.com/x/video/upload/b.m4a' })));
+    });
     it('can check its own empty slot before the first recitation', async () => {
       await assertSucceeds(getDoc(doc(db('c1'), 'hymnRecitations', 'newHymn_c1')));
       await assertFails(getDoc(doc(db('c1'), 'hymnRecitations', 'newHymn_c2')));

@@ -8,14 +8,18 @@ import 'package:flutter/material.dart';
 import 'package:church/modules/Home/stitch_widgets.dart';
 
 class AccountSwitcherScreen extends StatefulWidget {
-  const AccountSwitcherScreen({super.key});
+  /// Injected in tests.
+  final AccountManagerService? accountManager;
+
+  const AccountSwitcherScreen({super.key, this.accountManager});
 
   @override
   State<AccountSwitcherScreen> createState() => _AccountSwitcherScreenState();
 }
 
 class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
-  final AccountManagerService _accountManager = AccountManagerService();
+  late final AccountManagerService _accountManager =
+      widget.accountManager ?? AccountManagerService();
   List<Map<String, dynamic>> _accounts = [];
   String? _activeAccountId;
   bool _loading = true;
@@ -39,19 +43,30 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
     });
   }
 
-  Future<void> _switchAccount(String userId) async {
+  Future<void> _switchAccount(String userId, {String? password}) async {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(child: CircularProgressIndicator()),
     );
 
-    final success = await _accountManager.switchAccount(userId);
+    final result = await _accountManager.switchAccount(
+      userId,
+      password: password,
+    );
 
     if (mounted) {
       Navigator.pop(context); // Close loading
 
-      if (success) {
+      if (result == SwitchResult.needsPassword) {
+        final typed = await _askPassword(userId, wrong: password != null);
+        if (typed != null && mounted) {
+          await _switchAccount(userId, password: typed);
+        }
+        return;
+      }
+
+      if (result == SwitchResult.ok) {
         // Show success message
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -81,7 +96,7 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
               style: TextStyle(fontFamily: 'Alexandria'),
             ),
             content: const Text(
-              'فشل التبديل إلى الحساب. قد يكون الحساب محذوف أو تم تغيير كلمة المرور.',
+              'تعذّر التبديل دلوقتي. اتأكد من الإنترنت وجرّب تاني. حسابك الحالي لسه مفتوح.',
               style: TextStyle(fontFamily: 'Alexandria'),
             ),
             actions: [
@@ -149,6 +164,68 @@ class _AccountSwitcherScreenState extends State<AccountSwitcherScreen> {
         );
       }
     }
+  }
+
+  /// Asks for the password of [userId]'s account (first time on this build,
+  /// or after it changed). Returns null when cancelled.
+  Future<String?> _askPassword(String userId, {required bool wrong}) {
+    final account = _accounts.firstWhere(
+      (a) => a['userId'] == userId,
+      orElse: () => const {},
+    );
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'اكتب كلمة المرور',
+          style: TextStyle(fontFamily: 'Alexandria'),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${account['displayName'] ?? ''}\n${account['email'] ?? ''}',
+              style: const TextStyle(fontFamily: 'Alexandria', fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('switch-password'),
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              onSubmitted: (v) => Navigator.pop(ctx, v.trim().isEmpty ? null : v),
+              decoration: InputDecoration(
+                labelText: 'كلمة المرور',
+                errorText: wrong ? 'كلمة المرور غلط، جرّب تاني' : null,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'هنحفظها على الجهاز ده علشان التبديل يبقى بضغطة بعد كده.',
+              style: TextStyle(fontFamily: 'Alexandria', fontSize: 11),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            key: const Key('switch-password-ok'),
+            onPressed: () => Navigator.pop(
+              ctx,
+              ctrl.text.trim().isEmpty ? null : ctrl.text,
+            ),
+            child: const Text('دخول'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

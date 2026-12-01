@@ -1,26 +1,26 @@
-# Play Store — What's New (v0.3.0)
+# Play Store — What's New (v1.0.0)
 
 Copy the block below and paste it into **Play Console → Release → Release notes**.
 Play Console will fill in English and Arabic automatically from the language tags.
 
 ```
 <en-US>
-What's new in v0.3.0:
-📖 The Holy Bible inside the app: read offline and search by word or verse
-👥 Live group reading: servants lead the reading and children follow along and earn points
-📝 Bible lesson quizzes: scan the QR, answer, and get your result and points instantly
-❓ 5 question types: multiple choice, true/false, multi-select, fill in the blank, and order the events
-🔤 Learn the Coptic alphabet with audio
-💬 Servants can add new members to group chats
+What's new in v1.0.0:
+✨ A brand-new look across the whole app
+⭐ Nogm El-Milad: a board for each family, the season's top 3, alerts for new hymns and recorded hymns/attendance
+📊 Servants: weekly absence alerts + monthly regular attendees
+🔔 Notifications with pictures; admins can notify everyone
+🎬 Lesson videos (YouTube or upload), new player + full screen
+🛠️ Fixed: store coupons & stock, account switching, re-sending hymn recordings
 </en-US>
 <ar>
-الجديد في إصدار 0.3.0:
-📖 الكتاب المقدس جوه التطبيق: اقرأ من غير إنترنت وابحث بكلمة أو بشاهد
-👥 قراءة جماعية مباشرة: الخادم يقود القراءة والمخدومين يتابعوا معاه ويكسبوا نقاط
-📝 مسابقات درس الكتاب: امسح الـ QR وجاوب، وتعرف نتيجتك ونقاطك في ساعتها
-❓ 5 أنواع أسئلة: اختيار من متعدد، صح وغلط، أكتر من إجابة، أكمل الفراغ، ورتّب الأحداث
-🔤 تعلّم الحروف القبطية بالصوت
-💬 الخادم يقدر يضيف أعضاء جدد للجروبات
+الجديد في إصدار 1.0.0:
+✨ شكل جديد للتطبيق كله
+⭐ نجم الميلاد: ترتيب لكل أسرة وأوائل الموسم، وإشعار باللحن الجديد ولما يتسجل حفظك أو حضورك
+📊 للخدام: تنبيه أسبوعي بالغايبين وتقرير شهري بالمواظبين
+🔔 إشعارات بالصور، والأدمن يبعت للكل
+🎬 فيديو في درس مدارس الأحد (يوتيوب أو رفع) ومشغل جديد بملء الشاشة
+🛠️ إصلاحات: خصم الكوبونات والكمية في المعرض، تبديل الحسابات، إعادة إرسال تسميع الألحان
 </ar>
 ```
 

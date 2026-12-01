@@ -288,11 +288,22 @@ class CloudinaryUploadService {
         folder: '$_baseFolder/curriculum_videos',
       );
 
+  /// Upload a recitation recorded in the browser (webm/opus bytes).
+  Future<String> uploadHymnRecitationBytes(
+    List<int> bytes,
+    String childId, {
+    String ext = 'webm',
+  }) => _uploadVideoBytes(
+    bytes: bytes,
+    filename: recitationFileName(childId, DateTime.now(), ext: ext),
+    folder: '$_baseFolder/hymn_recitations',
+  );
+
   /// Upload a child's recorded hymn recitation (audio, `video/upload`).
   Future<String> uploadHymnRecitation(File file, String childId) async =>
       _uploadVideoBytes(
         bytes: await file.readAsBytes(),
-        filename: 'recitation_$childId.m4a',
+        filename: recitationFileName(childId, DateTime.now()),
         folder: '$_baseFolder/hymn_recitations',
       );
 
@@ -369,3 +380,9 @@ class CloudinaryUploadService {
     return 'unexpected response from Cloudinary';
   }
 }
+
+/// A unique file name per recitation upload. A fixed name made a re-send
+/// fail when the upload preset derives the public id from the filename
+/// (unsigned uploads may not overwrite an existing asset).
+String recitationFileName(String childId, DateTime now, {String ext = 'm4a'}) =>
+    'recitation_${childId}_${now.millisecondsSinceEpoch}.$ext';

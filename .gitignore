@@ -58,6 +58,8 @@ app.*.map.json
 /functions/.env.local
 
 /release
+release/1.0.0/
+release/1.0.1/
 
 /lib/admin
 /lib/admin/migration_screen.dart

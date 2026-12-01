@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
@@ -34,6 +36,15 @@ class DeviceRecitationRecorder implements RecitationRecorder {
 
   @override
   Future<void> start() async {
+    if (kIsWeb) {
+      // Browsers have no temp folder: record to an in-memory blob (webm/opus,
+      // what browsers can encode); stop() returns its blob: URL.
+      await _rec.start(
+        const RecordConfig(encoder: AudioEncoder.opus, numChannels: 1),
+        path: '',
+      );
+      return;
+    }
     final dir = await getTemporaryDirectory();
     final path =
         '${dir.path}/recitation_${DateTime.now().millisecondsSinceEpoch}.m4a';
@@ -56,8 +67,20 @@ class DeviceRecitationRecorder implements RecitationRecorder {
 typedef RecitationUploader =
     Future<String> Function(String filePath, String childId);
 
-Future<String> _defaultUpload(String path, String childId) =>
-    CloudinaryUploadService().uploadHymnRecitation(File(path), childId);
+Future<String> _defaultUpload(String path, String childId) async {
+  if (kIsWeb) {
+    // [path] is the recording's blob: URL — read its bytes over http.
+    final res = await http.get(Uri.parse(path));
+    if (res.statusCode != 200) {
+      throw Exception('Could not read the recording (${res.statusCode})');
+    }
+    return CloudinaryUploadService().uploadHymnRecitationBytes(
+      res.bodyBytes,
+      childId,
+    );
+  }
+  return CloudinaryUploadService().uploadHymnRecitation(File(path), childId);
+}
 
 /// «سجّل صوتك للمُعلم» — shown inside a hymn for children. Records, lets the
 /// child listen back, then sends it to their family servant for review.
@@ -119,7 +142,8 @@ class _HymnRecitationCardState extends State<HymnRecitationCard> {
     }
     try {
       await _rec.start();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('HymnRecitationCard: start failed: $e');
       _snack('تعذّر بدء التسجيل');
       return;
     }
@@ -154,7 +178,7 @@ class _HymnRecitationCardState extends State<HymnRecitationCard> {
     final p = _path;
     if (p == null) return;
     _preview ??= AudioPlayer();
-    await _preview!.play(DeviceFileSource(p));
+    await _preview!.play(kIsWeb ? UrlSource(p) : DeviceFileSource(p));
   }
 
   Future<void> _send() async {
@@ -178,7 +202,8 @@ class _HymnRecitationCardState extends State<HymnRecitationCard> {
     } on HymnRecitationException catch (e) {
       _snack(e.messageAr);
       if (mounted) setState(() => _phase = _Phase.recorded);
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('HymnRecitationCard: send failed: $e\n$st');
       _snack('تعذّر الإرسال، تأكد من الإنترنت وجرّب تاني');
       if (mounted) setState(() => _phase = _Phase.recorded);
     }

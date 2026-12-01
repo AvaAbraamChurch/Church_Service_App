@@ -39,7 +39,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Check if session is valid
   Future<void> _checkSession() async {
+    if (!mounted) return;
     final isValid = await _sessionChecker.checkAndHandleSession(context);
+    if (!mounted) return;
     if (!isValid) {
       // Session expired, user will be redirected to login
       return;
@@ -66,6 +68,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     cubit = HomeCubit();
     // currentUser = cubit.currentUser!;
     userStream = cubit.getUserById(widget.userId);
+  }
+
+  @override
+  void dispose() {
+    // Without this a closed HomeScreen still got «app resumed» and used its
+    // dead context (crash after logout / account switch).
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
